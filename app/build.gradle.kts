@@ -12,8 +12,8 @@ android {
         applicationId = "com.lynk.uwb"
         minSdk = 29
         targetSdk = 35
-        versionCode = 24
-        versionName = "2.1.3"
+        versionCode = 25
+        versionName = "2.1.4"
 
         vectorDrawables {
             useSupportLibrary = true

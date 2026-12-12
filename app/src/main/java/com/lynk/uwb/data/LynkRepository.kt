@@ -320,8 +320,20 @@ load_probe_env() {
               echo "DK_OOM="
             fi
 
-            # Hans dex 只从模块私有只读目录加载（P1-03 / P1-19）
-            HANS_DEX="@@MODDIR/assets/hans_wake.dex"
+            # Hans dex 安全托管于 /data/system/lynk08_uwb（root:system 0750/0440），允许 UID 1000 读取并防篡改
+            HANS_SRC="@@MODDIR/assets/hans_wake.dex"
+            HANS_DEX="/data/system/lynk08_uwb/hans_wake.dex"
+            if [ "@@PROBE_ADAPTER" = "coloros" ] && [ -r "@@HANS_SRC" ]; then
+              if [ ! -r "@@HANS_DEX" ] || ! cmp -s "@@HANS_SRC" "@@HANS_DEX" 2>/dev/null; then
+                mkdir -p /data/system/lynk08_uwb 2>/dev/null
+                chown 0:1000 /data/system/lynk08_uwb 2>/dev/null
+                chmod 0750 /data/system/lynk08_uwb 2>/dev/null
+                cp -f "@@HANS_SRC" "@@HANS_DEX.tmp.@@@@" 2>/dev/null && mv -f "@@HANS_DEX.tmp.@@@@" "@@HANS_DEX" 2>/dev/null
+                chown 0:1000 "@@HANS_DEX" 2>/dev/null
+                chmod 0440 "@@HANS_DEX" 2>/dev/null
+                chcon u:object_r:system_file:s0 "@@HANS_DEX" 2>/dev/null || true
+              fi
+            fi
             HC=""
             if [ "@@PROBE_ADAPTER" = "coloros" ] && [ -r "@@HANS_DEX" ] && [ -n "@@UID_VAL" ]; then
               HC=@@(su 1000 -c "CLASSPATH=@@HANS_DEX app_process /system/bin LynkHansWake check @@PKG @@UID_VAL" 2>/dev/null | tr '\n' ' ')
@@ -820,7 +832,17 @@ load_probe_env() {
             BASE="$BASE_DIR"
             PKG="$PKG"
             MODDIR="$MODULE_DIR"
-            HANS_DEX="@@MODDIR/assets/hans_wake.dex"
+            HANS_SRC="@@MODDIR/assets/hans_wake.dex"
+            HANS_DEX="/data/system/lynk08_uwb/hans_wake.dex"
+            if [ -r "@@HANS_SRC" ] && { [ ! -r "@@HANS_DEX" ] || ! cmp -s "@@HANS_SRC" "@@HANS_DEX" 2>/dev/null; }; then
+              mkdir -p /data/system/lynk08_uwb 2>/dev/null
+              chown 0:1000 /data/system/lynk08_uwb 2>/dev/null
+              chmod 0750 /data/system/lynk08_uwb 2>/dev/null
+              cp -f "@@HANS_SRC" "@@HANS_DEX.tmp.@@@@" 2>/dev/null && mv -f "@@HANS_DEX.tmp.@@@@" "@@HANS_DEX" 2>/dev/null
+              chown 0:1000 "@@HANS_DEX" 2>/dev/null
+              chmod 0440 "@@HANS_DEX" 2>/dev/null
+              chcon u:object_r:system_file:s0 "@@HANS_DEX" 2>/dev/null || true
+            fi
             OP_LOCK="@@BASE/.op.flock"
             EV_LOCK="@@BASE/.events.flock"
             MFILE="@@BASE/.manual_state"

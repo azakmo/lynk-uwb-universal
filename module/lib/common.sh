@@ -44,9 +44,10 @@ CONFIG_SIG_FILE="${CONFIG_SIG_FILE:-$BASE_DIR/.config_sig}"
 GUARD_HEARTBEAT_FILE="${GUARD_HEARTBEAT_FILE:-$BASE_DIR/.guard_heartbeat}"
 MANUAL_LOCK_GUARD_FILE="${MANUAL_LOCK_GUARD_FILE:-$BASE_DIR/.manual_lock_guard}"
 CAR_RSSI_LIVE_FILE="${CAR_RSSI_LIVE_FILE:-$BASE_DIR/.car_rssi_live}"
-# Hans dex 只从模块私有只读目录加载，绝不落到 /data/local/tmp。
+# Hans dex 源位于模块私有目录，运行时托管到 /data/system/lynk08_uwb（root:system 0750/0440），
+# 既允许 UID 1000 (system) 读取执行，又彻底隔绝普通 App 与 /data/local/tmp 篡改。
 HANS_WAKE_SRC="${HANS_WAKE_SRC:-$MODDIR/assets/hans_wake.dex}"
-HANS_WAKE_DEX="${HANS_WAKE_DEX:-$HANS_WAKE_SRC}"
+HANS_WAKE_DEX="${HANS_WAKE_DEX:-/data/system/lynk08_uwb/hans_wake.dex}"
 
 [ -d "$BASE_DIR" ] || mkdir -p "$BASE_DIR" 2>/dev/null
 
@@ -446,7 +447,7 @@ ensure_btm_acl_logtag() {
   [ "$(getprop log.tag.btm_acl 2>/dev/null)" = "D" ]
 }
 
-# 模块私有只读 dex：校验目标不是 /data/local/tmp，且父目录不可被普通 App 写入。
+# 安全托管 dex：拒绝 /data/local/tmp，仅允许 root 写、system(1000) 只读，防止普通 App/shell 篡改。
 ensure_hans_dex() {
   [ -f "$HANS_WAKE_SRC" ] || return 1
   [ -r "$HANS_WAKE_SRC" ] || return 1
@@ -455,15 +456,19 @@ ensure_hans_dex() {
   esac
   _ehd_dir=${HANS_WAKE_DEX%/*}
   [ -n "$_ehd_dir" ] || _ehd_dir="."
-  [ -d "$_ehd_dir" ] || return 1
-  chmod 0755 "$_ehd_dir" 2>/dev/null
+  [ -d "$_ehd_dir" ] || mkdir -p "$_ehd_dir" 2>/dev/null || return 1
+  chown 0:1000 "$_ehd_dir" 2>/dev/null || true
+  chmod 0750 "$_ehd_dir" 2>/dev/null || true
   if [ "$HANS_WAKE_SRC" != "$HANS_WAKE_DEX" ]; then
     if [ ! -r "$HANS_WAKE_DEX" ] || ! cmp -s "$HANS_WAKE_SRC" "$HANS_WAKE_DEX" 2>/dev/null; then
-      return 1
+      _ehd_tmp="${HANS_WAKE_DEX}.tmp.$$"
+      cp -f "$HANS_WAKE_SRC" "$_ehd_tmp" 2>/dev/null \
+        && mv -f "$_ehd_tmp" "$HANS_WAKE_DEX" 2>/dev/null \
+        || { rm -f "$_ehd_tmp" 2>/dev/null; return 1; }
     fi
   fi
-  chmod 0644 "$HANS_WAKE_DEX" 2>/dev/null
-  chown 0:0 "$HANS_WAKE_DEX" 2>/dev/null
+  chown 0:1000 "$HANS_WAKE_DEX" 2>/dev/null || true
+  chmod 0440 "$HANS_WAKE_DEX" 2>/dev/null || true
   if command -v chcon >/dev/null 2>&1; then
     chcon u:object_r:system_file:s0 "$HANS_WAKE_DEX" 2>/dev/null || true
   fi

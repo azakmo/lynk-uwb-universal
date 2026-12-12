@@ -11,7 +11,7 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd)
 ROOT_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." 2>/dev/null && pwd)
 MODULE_DIR="$ROOT_DIR/module"
 DIST_DIR="$ROOT_DIR/dist"
-ZIP_NAME="lynk08-uwb-universal-module-v2.1.3.zip"
+ZIP_NAME="lynk08-uwb-universal-module-v2.1.4.zip"
 ZIP_PATH="$DIST_DIR/$ZIP_NAME"
 
 die() {

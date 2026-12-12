@@ -137,8 +137,9 @@ fun StatusScreen(
         item {
             val stepRootOk = snap.hasRoot
             val stepModuleOk = probe.moduleInstalled && !base.moduleDisabled && base.guardAlive
-            val stepLynkOk = base.lynkInstalled && base.dkServicePid.isNotBlank()
-            val stepKeepAliveOk = colorOs || (base.lynkInstalled && base.dkServicePid.isNotBlank())
+            val isHomeSleepGuide = base.scene == GuardScene.HOME_SLEEP
+            val stepLynkOk = base.lynkInstalled && (base.dkServicePid.isNotBlank() || isHomeSleepGuide)
+            val stepKeepAliveOk = colorOs || (base.lynkInstalled && (base.dkServicePid.isNotBlank() || isHomeSleepGuide))
             val stepReadyOk = stepRootOk && stepModuleOk && stepLynkOk && !cfg.observeOnlyMode
             val doneCount = listOf(stepRootOk, stepModuleOk, stepLynkOk, stepKeepAliveOk, stepReadyOk).count { it }
             val hasBlockingTodo = !stepRootOk || !stepModuleOk || !base.lynkInstalled
@@ -186,6 +187,7 @@ fun StatusScreen(
                         done = stepLynkOk,
                         detail = when {
                             !base.lynkInstalled -> "尚未检测到领克 App（com.lynkco.customer）；请先安装并登录，绑定领克 08 蓝牙数字钥匙"
+                            base.dkServicePid.isBlank() && isHomeSleepGuide -> "已安装领克 App · 当前在家休眠，出门断开家庭 Wi-Fi 后自动拉起 :dkservice"
                             base.dkServicePid.isBlank() -> "已安装领克 App，但 :dkservice 未运行；请打开领克 App 登录并确认蓝牙钥匙可手动控车"
                             else -> "领克 App 与 :dkservice 已就绪（PID ${base.dkServicePid}）"
                         }

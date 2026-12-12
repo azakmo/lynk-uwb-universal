@@ -188,6 +188,7 @@ am set-standby-bucket "$PKG" default >/dev/null 2>&1
 
 # ---------- 4. 删除 dex 与运行时文件 ----------
 rm -f /data/local/tmp/lynk_hans_wake.dex 2>/dev/null
+rm -rf /data/system/lynk08_uwb 2>/dev/null
 rm -f "$BASE_DIR/hans_wake.dex" 2>/dev/null
 rm -f "$BASE_DIR"/guard.pid "$BASE_DIR"/volkey.pid "$BASE_DIR"/autokey.pid 2>/dev/null
 rm -f "$BASE_DIR"/.guard.flock "$BASE_DIR"/.volkey.flock "$BASE_DIR"/.autokey.flock 2>/dev/null
