@@ -302,7 +302,9 @@ probe_collect() {
   PROBE_BTM_ACL_STATUS="${BTM_ACL_STATUS:-unsupported}"
 
   PROBE_ALARM_WL_MOUNTED=0
-  if awk '$2 == "/system_ext/oplus/sys_alarm_filterpackages_list.xml" && $1 ~ /lynk_key/ { found=1 } END { exit(found ? 0 : 1) }' /proc/mounts 2>/dev/null; then
+  if awk '$2 == "/system_ext/oplus/sys_alarm_filterpackages_list.xml" { found=1 } END { exit(found ? 0 : 1) }' /proc/mounts 2>/dev/null \
+    && [ "$(cat "$BASE_DIR/.alarm_wl_mounted" 2>/dev/null)" = "1" ] \
+    && grep -q 'com.lynkco.customer' /system_ext/oplus/sys_alarm_filterpackages_list.xml 2>/dev/null; then
     PROBE_ALARM_WL_MOUNTED=1
   fi
 

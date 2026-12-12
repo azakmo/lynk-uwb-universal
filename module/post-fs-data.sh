@@ -128,8 +128,8 @@ inject_alarm_whitelist() {
     return 1
   fi
 
-  _ia_src_size=$(wc -c < "$_ia_src" 2>/dev/null | tr -d ' ')
-  _ia_dst_size=$(wc -c < "$_ia_tmp" 2>/dev/null | tr -d ' ')
+  _ia_src_size=$(tr -d '\r' < "$_ia_src" 2>/dev/null | wc -c | tr -d ' ')
+  _ia_dst_size=$(tr -d '\r' < "$_ia_tmp" 2>/dev/null | wc -c | tr -d ' ')
   case "$_ia_src_size" in ''|*[!0-9]*) _ia_src_size=0 ;; esac
   case "$_ia_dst_size" in ''|*[!0-9]*) _ia_dst_size=0 ;; esac
   if [ "$_ia_dst_size" -lt "$_ia_src_size" ] \
@@ -164,15 +164,17 @@ _apply_alarm_whitelist() {
   }
 
   _al_dst="$BASE_DIR/alarm_filterpackages_list.xml"
-  # 已由本模块 bind mount 才跳过；其他模块/旧版的挂载不能当作成功。
+  # 已 bind mount 且目标 XML 已包含领克双白名单节点才跳过；否则拒绝误报成功。
   if grep -q "$ALARM_XML" /proc/mounts 2>/dev/null; then
-    if awk -v t="$ALARM_XML" -v s="$_al_dst" '$2 == t && $1 == s { found=1 } END { exit(found ? 0 : 1) }' /proc/mounts 2>/dev/null; then
+    if [ -f "$_al_dst" ] \
+      && _xml_alarm_has_pkg "$ALARM_XML" "PkgWhiteArray" "$PKG" \
+      && _xml_alarm_has_pkg "$ALARM_XML" "PkgPlusWhiteArray" "$PKG"; then
       atomic_write "$_al_marker" "1"
-      _al_log "alarm whitelist already bind-mounted by this module, skip"
+      _al_log "alarm whitelist already bind-mounted with $PKG, skip"
       return 0
     fi
     atomic_write "$_al_marker" "0"
-    _al_log "WARN: $ALARM_XML is mounted from unknown source; refuse to claim success"
+    _al_log "WARN: $ALARM_XML is mounted from unknown source without $PKG; refuse to claim success"
     return 1
   fi
 
@@ -181,8 +183,8 @@ _apply_alarm_whitelist() {
     _al_log "WARN: inject_alarm_whitelist failed; original XML left untouched"
     return 1
   fi
-  _al_src_size=$(wc -c < "$ALARM_XML" 2>/dev/null | tr -d ' ')
-  _al_dst_size=$(wc -c < "$_al_dst" 2>/dev/null | tr -d ' ')
+  _al_src_size=$(tr -d '\r' < "$ALARM_XML" 2>/dev/null | wc -c | tr -d ' ')
+  _al_dst_size=$(tr -d '\r' < "$_al_dst" 2>/dev/null | wc -c | tr -d ' ')
   case "$_al_src_size" in ''|*[!0-9]*) _al_src_size=0 ;; esac
   case "$_al_dst_size" in ''|*[!0-9]*) _al_dst_size=0 ;; esac
   if [ "$_al_dst_size" -lt "$_al_src_size" ] \

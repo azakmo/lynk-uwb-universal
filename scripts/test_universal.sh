@@ -118,8 +118,8 @@ for _req in \
   assert_file "必需文件存在: module/$_req" "$MODDIR/$_req"
 done
 assert_eq "module.prop id" "id=lynk08_uwb" "$(grep -m1 '^id=' "$MODDIR/module.prop" 2>/dev/null)"
-assert_eq "module.prop version" "version=v2.1.2" "$(grep -m1 '^version=' "$MODDIR/module.prop" 2>/dev/null)"
-assert_eq "module.prop versionCode" "versionCode=212" "$(grep -m1 '^versionCode=' "$MODDIR/module.prop" 2>/dev/null)"
+assert_eq "module.prop version" "version=v2.1.3" "$(grep -m1 '^version=' "$MODDIR/module.prop" 2>/dev/null)"
+assert_eq "module.prop versionCode" "versionCode=213" "$(grep -m1 '^versionCode=' "$MODDIR/module.prop" 2>/dev/null)"
 
 # service.sh / uninstall.sh 结构细节
 if grep -q '90_lynk_key_guard.sh' "$MODDIR/service.sh" \
@@ -269,12 +269,30 @@ else
   fail "P1-12 注入失败仍生成目标文件"
 fi
 
-# 注入后大小不得小于源文件，且双节点必须真实存在。
+# 注入后净大小不得小于源文件，且双节点必须真实存在。
 if [ "$(wc -c < "$TMP_ROOT/alarm_dst.xml" 2>/dev/null)" -ge "$(wc -c < "$TMP_ROOT/alarm_src.xml" 2>/dev/null)" ]; then
   pass "P1-12 注入后文件大小不小于源文件"
 else
   fail "P1-12 注入后文件小于源文件"
 fi
+
+# ColorOS 16 真机回归：多行 CRLF 原厂 XML（去除 \r 后字节数小于裸源文件）必须注入成功。
+python3 - "$TMP_ROOT/alarm_crlf.xml" <<'PY'
+import sys
+lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<filter-conf>']
+for i in range(250):
+    lines.append(f'    <PkgWhiteArray>com.vendor.demo{i}</PkgWhiteArray>')
+lines.append('    <PkgPlusWhiteArray>com.vendor.plus0</PkgPlusWhiteArray>')
+lines.append('</filter-conf>')
+with open(sys.argv[1], 'wb') as fh:
+    fh.write(('\r\n'.join(lines) + '\r\n').encode('utf-8'))
+PY
+(
+  . "$MODDIR/post-fs-data.sh"
+  inject_alarm_whitelist "$TMP_ROOT/alarm_crlf.xml" "$TMP_ROOT/alarm_crlf_out.xml" "com.lynkco.customer"
+)
+assert_eq "ColorOS CRLF 大 XML 注入返回成功" "0" "$?"
+assert_eq "ColorOS CRLF 注入双白名单节点完整" "2" "$(grep -c '>com.lynkco.customer<' "$TMP_ROOT/alarm_crlf_out.xml" 2>/dev/null)"
 
 # ============================================================
 section "5. ROM 识别 / 适配器 / probe.json"
@@ -619,9 +637,9 @@ _BUILD_OUT="$TMP_ROOT/build.out"
 sh "$SCRIPT_DIR/build_module_zip.sh" > "$_BUILD_OUT" 2>&1
 _BUILD_RC=$?
 assert_eq "build_module_zip.sh 退出码" "0" "$_BUILD_RC"
-_ZIP="$ROOT_DIR/dist/lynk08-uwb-universal-module-v2.1.2.zip"
+_ZIP="$ROOT_DIR/dist/lynk08-uwb-universal-module-v2.1.3.zip"
 if [ -s "$_ZIP" ]; then
-  pass "ZIP 已生成: dist/lynk08-uwb-universal-module-v2.1.2.zip"
+  pass "ZIP 已生成: dist/lynk08-uwb-universal-module-v2.1.3.zip"
 else
   fail "ZIP 未生成或为空"
   tail -n 30 "$_BUILD_OUT"
