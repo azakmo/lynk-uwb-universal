@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- 仅允许本应用签名或 root/system 守护脚本投递事件广播，防止第三方 App 伪造通知/告警 -->
+    <permission
+        android:name="com.lynk.uwb.permission.INTERNAL_EVENT"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.lynk.uwb.permission.INTERNAL_EVENT" />
+
+    <application
+        android:name=".LynkUwbApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.LynkUwb">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 接收守护脚本发来的解闭锁事件与异常告警（0 后台常驻耗电，signature 权限防第三方伪造，root 广播自动放行） -->
+        <receiver
+            android:name=".system.KeyEventReceiver"
+            android:exported="true"
+            android:permission="com.lynk.uwb.permission.INTERNAL_EVENT">
+            <intent-filter>
+                <action android:name="com.lynk.uwb.ACTION_KEY_EVENT" />
+                <action android:name="com.lynk.uwb.ACTION_HEALTH_ALERT" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 下拉快捷开关磁贴：一键暂停/恢复伪 UWB -->
+        <service
+            android:name=".system.UwbQuickTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_uwb"
+            android:label="@string/qs_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- 桌面小组件内部按钮接收器（仅限本应用 PendingIntent，防止第三方 App 越权广播控车） -->
+        <receiver
+            android:name=".system.LynkWidgetActionReceiver"
+            android:exported="false" />
+
+        <!-- 桌面毛玻璃小组件 4x2 -->
+        <receiver
+            android:name=".system.LynkWidget4x2Provider"
+            android:exported="true"
+            android:label="@string/widget_4x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_lynk_4x2_info" />
+        </receiver>
+
+        <!-- 桌面毛玻璃小组件 2x2 -->
+        <receiver
+            android:name=".system.LynkWidget2x2Provider"
+            android:exported="true"
+            android:label="@string/widget_2x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_lynk_2x2_info" />
+        </receiver>
+    </application>
+</manifest>

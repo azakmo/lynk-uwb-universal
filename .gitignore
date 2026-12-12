@@ -1,0 +1,24 @@
+# Gradle & Kotlin caches
+.gradle/
+.kotlin/
+build/
+app/build/
+
+# Local machine SDK path & IDE
+local.properties
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Compiled APK artifacts (keep repo lightweight; rebuild via gradle assembleRelease)
+dist/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.jks
+*.keystore
+
+# Local Codex collaboration scratch & logs
+collab/

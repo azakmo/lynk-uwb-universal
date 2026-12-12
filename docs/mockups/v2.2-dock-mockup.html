@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>领克uwb 通用版 · 底部白色磨砂透明玻璃导航栏设计稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    width: 1440px;
+    height: 980px;
+    overflow: hidden;
+    background: #0D0E12;
+    color: #F5F5F7;
+    font-family: "Microsoft YaHei UI", "PingFang SC", "Segoe UI", -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 36px 22px;
+  }
+
+  .stage-header {
+    width: 100%;
+    max-width: 1320px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 18px;
+  }
+  .stage-title {
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: #F5F5F7;
+  }
+  .stage-sub {
+    font-size: 12.5px;
+    color: #9A9AA2;
+    margin-top: 4px;
+  }
+  .stage-badges {
+    display: flex;
+    gap: 10px;
+  }
+  .stage-pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    color: #D1D1D6;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .stage-pill strong { color: #FFFFFF; font-weight: 600; }
+
+  .phones-row {
+    width: 100%;
+    max-width: 1320px;
+    display: flex;
+    justify-content: space-between;
+    gap: 32px;
+    flex: 1;
+    align-items: center;
+  }
+
+  .phone-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .phone-caption {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #A1A1A6;
+  }
+  .phone-caption span { color: #FFFFFF; margin-right: 6px; }
+
+  /* 手机外壳 */
+  .phone {
+    width: 396px;
+    height: 820px;
+    border-radius: 44px;
+    padding: 10px;
+    background: linear-gradient(145deg, #323238 0%, #17171B 45%, #2A2A30 100%);
+    box-shadow: 0 28px 66px rgba(0,0,0,0.68), 0 0 0 1px rgba(255,255,255,0.08) inset;
+    position: relative;
+  }
+
+  .screen {
+    width: 100%;
+    height: 100%;
+    border-radius: 35px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 原版钛黑双主题变量（完全保持现有 Theme.kt 色值不变） */
+  .theme-dark {
+    --bg: #000000;
+    --surface: #141416;
+    --surface2: #1C1C1E;
+    --surface3: #26262A;
+    --border: rgba(255,255,255,0.08);
+    --border-strong: rgba(255,255,255,0.15);
+    --t1: #F5F5F7;
+    --t2: #A1A1A6;
+    --t3: #6E6E73;
+    --inv: #0A0A0C;
+    --blue: #0A84FF;
+    --cyan: #64D2FF;
+    --violet: #BF5AF2;
+    --ok: #30D158;
+    --warn: #FF9F0A;
+  }
+
+  /* 原版钛白主题变量（完全保持现有 Theme.kt 色值不变） */
+  .theme-light {
+    --bg: #F2F2F7;
+    --surface: #FFFFFF;
+    --surface2: #F2F2F7;
+    --surface3: #E6E6EB;
+    --border: rgba(0,0,0,0.08);
+    --border-strong: rgba(0,0,0,0.15);
+    --t1: #111114;
+    --t2: #6B6B71;
+    --t3: #98989E;
+    --inv: #FFFFFF;
+    --blue: #007AFF;
+    --cyan: #00819E;
+    --violet: #A03FCF;
+    --ok: #17A34A;
+    --warn: #B26A00;
+  }
+
+  .screen {
+    background: var(--bg);
+    color: var(--t1);
+  }
+
+  /* 状态栏 */
+  .statusbar {
+    height: 36px;
+    padding: 10px 24px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--t1);
+    z-index: 2;
+  }
+  .camera-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #08080A;
+  }
+  .sb-right { display: flex; gap: 6px; font-size: 10.5px; color: var(--t2); }
+
+  /* 内容区（完全保持原版布局与卡片） */
+  .content {
+    flex: 1;
+    padding: 8px 14px 86px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    overflow: hidden;
+  }
+
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 2px 2px;
+  }
+  .page-title {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.6px;
+    color: var(--t1);
+    line-height: 1.15;
+  }
+  .page-sub { font-size: 11px; color: var(--t3); margin-top: 2px; }
+  .header-actions { display: flex; gap: 7px; }
+  .icon-chip {
+    height: 33px;
+    padding: 0 9px;
+    border-radius: 11px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--t1);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+  }
+  .icon-chip.sq { width: 33px; padding: 0; justify-content: center; }
+
+  /* 原版纯色卡片（一像素未改） */
+  .card {
+    border-radius: 20px;
+    padding: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .row-between { display: flex; justify-content: space-between; align-items: center; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3.5px 9px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 500;
+  }
+  .pill .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .pill.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 11%, transparent); border: 1px solid color-mix(in srgb, var(--ok) 24%, transparent); }
+  .pill.ok .dot { background: var(--ok); }
+  .pill.muted { color: var(--t3); background: var(--surface2); border: 1px solid var(--border); }
+  .pill.muted .dot { background: var(--t3); }
+
+  .rssi-row { display: flex; align-items: flex-end; justify-content: space-between; margin: 8px 0 10px; }
+  .rssi-val { font-size: 42px; font-weight: 700; line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums; color: var(--ok); }
+  .rssi-unit { font-size: 12px; color: var(--t3); margin-left: 5px; margin-bottom: 5px; }
+  .dist-box { text-align: right; margin-bottom: 3px; }
+  .dist-label { font-size: 10px; color: var(--t3); }
+  .dist-val { font-size: 11px; color: var(--t2); margin-top: 2px; }
+
+  .tiles-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .tile { padding: 8px 9px; border-radius: 12px; background: var(--surface2); }
+  .tile-k { font-size: 9.5px; color: var(--t3); }
+  .tile-v { font-size: 13.5px; font-weight: 600; color: var(--t1); margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+  .btn-row { display: flex; gap: 9px; margin-top: 11px; }
+  .btn-primary {
+    flex: 1; height: 42px; border-radius: 13px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 13px; font-weight: 600;
+    color: var(--inv); background: var(--t1);
+  }
+  .btn-secondary {
+    flex: 1; height: 42px; border-radius: 13px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 13px; font-weight: 500;
+    color: var(--t1); background: transparent;
+    border: 1px solid var(--border-strong);
+  }
+  .radar-link { text-align: center; font-size: 11.5px; color: var(--cyan); font-weight: 500; margin-top: 8px; }
+
+  .card-head { display: flex; align-items: center; gap: 9px; }
+  .head-ico {
+    width: 28px; height: 28px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--surface2); flex-shrink: 0;
+  }
+  .head-title { font-size: 13.5px; font-weight: 600; color: var(--t1); }
+  .head-sub { font-size: 10.5px; color: var(--t3); margin-top: 1px; }
+  .divider { height: 1px; background: var(--border); margin: 9px 0; }
+
+  .check-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; font-size: 12px; }
+  .check-k { color: var(--t2); }
+  .check-v { display: inline-flex; align-items: center; gap: 5px; color: var(--t1); font-weight: 500; font-size: 11.5px; }
+  .sdot { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); }
+
+  .chips-row { display: flex; gap: 7px; margin-top: 8px; }
+  .chip {
+    padding: 6px 11px; border-radius: 10px; font-size: 11px; font-weight: 500;
+    color: var(--t2); border: 1px solid var(--border-strong);
+  }
+  .chip.active { color: var(--inv); background: var(--t1); border-color: var(--t1); font-weight: 600; }
+
+  .switch {
+    width: 38px; height: 22px; border-radius: 999px;
+    background: var(--surface3); border: 1px solid var(--border-strong);
+    padding: 2px; display: flex; align-items: center;
+  }
+  .switch.on { background: var(--ok); border-color: var(--ok); justify-content: flex-end; }
+  .switch-knob { width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; }
+
+  .mini-row { display: flex; gap: 6px; margin-top: 7px; }
+  .mini-btn {
+    flex: 1; height: 28px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10.5px; font-weight: 500;
+    color: var(--cyan);
+    background: color-mix(in srgb, var(--cyan) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--cyan) 22%, transparent);
+  }
+  .mini-btn.ok {
+    color: var(--ok);
+    background: color-mix(in srgb, var(--ok) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ok) 22%, transparent);
+  }
+
+  .slider-block { padding: 4px 0 6px; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 11.5px; margin-bottom: 6px; }
+  .slider-head .k { color: var(--t2); }
+  .slider-head .v { color: var(--t1); font-weight: 600; }
+  .track { height: 4px; border-radius: 999px; background: var(--surface3); position: relative; }
+  .track-fill { height: 100%; border-radius: 999px; background: var(--blue); position: relative; }
+  .thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--t1); position: absolute; right: -7px; top: -5px; }
+
+  /* =====================================================================
+   * 唯一核心改造：悬浮白色磨砂透明玻璃导航栏（Frosted White Glass Dock）
+   * 在深色（钛黑）与浅色（钛白）页面底部均呈现通透、精致的白磨砂玻璃感
+   * ===================================================================== */
+  .frosted-dock-wrap {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    z-index: 10;
+  }
+
+  /* 钛白浅色模式下的白色磨砂透明玻璃 */
+  .theme-light .frosted-dock {
+    height: 56px;
+    border-radius: 28px;
+    padding: 5px;
+    display: flex;
+    gap: 4px;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(248, 250, 255, 0.62) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      0 1.5px 0 rgba(255, 255, 255, 0.98) inset,
+      0 -1px 0 rgba(15, 23, 42, 0.05) inset,
+      0 12px 32px rgba(15, 23, 42, 0.12),
+      0 2px 8px rgba(15, 23, 42, 0.06);
+    backdrop-filter: blur(26px) saturate(180%);
+  }
+
+  .theme-light .dock-item {
+    flex: 1;
+    border-radius: 23px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: rgba(17, 17, 20, 0.52);
+  }
+  .theme-light .dock-item.active {
+    color: #111114;
+    font-weight: 650;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(255, 255, 255, 0.78) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 1);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 1) inset,
+      0 4px 12px rgba(15, 23, 42, 0.09);
+  }
+
+  /* 钛黑深色模式下的白色磨砂透明玻璃（透亮白雾玻璃，非黑底） */
+  .theme-dark .frosted-dock {
+    height: 56px;
+    border-radius: 28px;
+    padding: 5px;
+    display: flex;
+    gap: 4px;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.24) 0%,
+      rgba(242, 245, 250, 0.14) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.36);
+    box-shadow:
+      0 1.5px 0 rgba(255, 255, 255, 0.48) inset,
+      0 -1px 0 rgba(255, 255, 255, 0.10) inset,
+      0 14px 36px rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(28px) saturate(160%);
+  }
+
+  .theme-dark .dock-item {
+    flex: 1;
+    border-radius: 23px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.70);
+  }
+  .theme-dark .dock-item.active {
+    color: #111114;
+    font-weight: 650;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.90) 0%,
+      rgba(242, 245, 252, 0.78) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 1) inset,
+      0 4px 16px rgba(255, 255, 255, 0.18);
+  }
+
+  /* 突出标示框（轻微引导目光） */
+  .dock-highlight-ring {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    height: 68px;
+    border-radius: 34px;
+    border: 1px dashed rgba(255,255,255,0.22);
+    pointer-events: none;
+    z-index: 9;
+  }
+  .theme-light .dock-highlight-ring {
+    border-color: rgba(0,122,255,0.25);
+  }
+
+  /* 作者署名样式（贴合原版钛黑/钛白克制质感） */
+  .author-pill {
+    padding: 2.5px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--t1);
+    background: var(--surface2);
+    border: 1px solid var(--border-strong);
+  }
+
+  svg.ico { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  svg.ico-sm { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+  <div class="stage-header">
+    <div>
+      <div class="stage-title">领克uwb 通用版 · 仅底部「状态 / 历史 / 设置」白色磨砂透明玻璃导航栏</div>
+      <div class="stage-sub">其余页面（背景、卡片、配色、布局）100% 保持现役钛白 / 钛黑原样不变 · 仅改造悬浮白磨砂玻璃底栏 + 设置页新增作者 mito</div>
+    </div>
+    <div class="stage-badges">
+      <div class="stage-pill">其他 UI：<strong>保持原样</strong></div>
+      <div class="stage-pill">底栏：<strong>悬浮白色磨砂透明玻璃 (Haze)</strong></div>
+      <div class="stage-pill">设置页：<strong>作者 mito</strong></div>
+    </div>
+  </div>
+
+  <div class="phones-row">
+    <!-- ==================== 1. 钛白浅色 · 状态页 ==================== -->
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="screen theme-light">
+          <div class="statusbar">
+            <span>16:34</span>
+            <div class="camera-dot"></div>
+            <div class="sb-right"><span>5G</span><span>88%</span></div>
+          </div>
+
+          <div class="content">
+            <div class="page-header">
+              <div>
+                <div class="page-title">领克uwb</div>
+                <div class="page-sub">领克 08 · 同步于 16:34:02</div>
+              </div>
+              <div class="header-actions">
+                <div class="icon-chip sq">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </div>
+                <div class="icon-chip" style="color:var(--cyan);">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l5-5"/></svg>
+                  测距
+                </div>
+                <div class="icon-chip sq">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- 原版主卡 -->
+            <div class="card">
+              <div class="row-between">
+                <div class="pill ok"><span class="dot"></span>外出护航中</div>
+                <span style="font-size:11px;color:var(--t3);">自动解闭锁 · 开</span>
+              </div>
+              <div class="rssi-row">
+                <div style="display:flex;align-items:flex-end;">
+                  <span class="rssi-val">-58</span>
+                  <span class="rssi-unit">dBm</span>
+                </div>
+                <div class="dist-box">
+                  <div class="dist-label">车距估计</div>
+                  <div class="dist-val">约 1.5m · 1s 前</div>
+                </div>
+              </div>
+              <div class="tiles-4">
+                <div class="tile"><div class="tile-k">网络</div><div class="tile-v">移动</div></div>
+                <div class="tile"><div class="tile-k">蓝牙</div><div class="tile-v">已开</div></div>
+                <div class="tile"><div class="tile-k">采样</div><div class="tile-v">1.2s</div></div>
+                <div class="tile"><div class="tile-k">守护</div><div class="tile-v">运行</div></div>
+              </div>
+              <div class="btn-row">
+                <div class="btn-primary">纯解锁</div>
+                <div class="btn-secondary">纯闭锁</div>
+              </div>
+              <div class="radar-link">实时信号曲线 ›</div>
+            </div>
+
+            <!-- 原版自动控车总闸 -->
+            <div class="card">
+              <div class="card-head">
+                <div class="head-ico" style="color:var(--cyan);">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                </div>
+                <div style="flex:1;">
+                  <div class="head-title">自动控车总闸</div>
+                  <div class="head-sub">观察模式只记录不控车；临时暂停自动恢复</div>
+                </div>
+                <div class="pill ok"><span class="dot"></span>正常</div>
+              </div>
+              <div class="divider"></div>
+              <div class="row-between">
+                <div>
+                  <div style="font-size:12px;font-weight:500;">观察模式（仅记录不控车）</div>
+                  <div style="font-size:10px;color:var(--t3);">OBSERVE_ONLY_MODE</div>
+                </div>
+                <div class="switch"><div class="switch-knob"></div></div>
+              </div>
+              <div class="mini-row">
+                <div class="mini-btn">10 分钟</div>
+                <div class="mini-btn">30 分钟</div>
+                <div class="mini-btn">2 小时</div>
+                <div class="mini-btn ok">解除</div>
+              </div>
+            </div>
+
+            <!-- 原版通用适配环境（底部内容滑入白磨砂底栏下方展示透底效果） -->
+            <div class="card">
+              <div class="card-head">
+                <div class="head-ico" style="color:var(--blue);">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                </div>
+                <div style="flex:1;">
+                  <div class="head-title">通用适配环境</div>
+                  <div class="head-sub">ColorOS 16 · Android 16</div>
+                </div>
+                <div class="pill ok"><span class="dot"></span>ColorOS 满血</div>
+              </div>
+              <div class="divider"></div>
+              <div class="check-row"><span class="check-k">ROM 阵营</span><span class="check-v"><span class="sdot"></span>ColorOS</span></div>
+              <div class="check-row"><span class="check-k">Root 管理器</span><span class="check-v"><span class="sdot"></span>KernelSU</span></div>
+              <div class="check-row"><span class="check-k">90 守护心跳</span><span class="check-v"><span class="sdot"></span>鲜活</span></div>
+            </div>
+          </div>
+
+          <div class="dock-highlight-ring"></div>
+          <div class="frosted-dock-wrap">
+            <div class="frosted-dock">
+              <div class="dock-item active">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                状态
+              </div>
+              <div class="dock-item">
+                <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                历史
+              </div>
+              <div class="dock-item">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6"/></svg>
+                设置
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-caption"><span>01</span>钛白模式 · 悬浮白色磨砂透明底栏</div>
+    </div>
+
+    <!-- ==================== 2. 钛黑深色 · 状态页 ==================== -->
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="screen theme-dark">
+          <div class="statusbar">
+            <span>16:34</span>
+            <div class="camera-dot"></div>
+            <div class="sb-right"><span>5G</span><span>88%</span></div>
+          </div>
+
+          <div class="content">
+            <div class="page-header">
+              <div>
+                <div class="page-title">领克uwb</div>
+                <div class="page-sub">领克 08 · 同步于 16:34:02</div>
+              </div>
+              <div class="header-actions">
+                <div class="icon-chip sq">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2"/></svg>
+                </div>
+                <div class="icon-chip" style="color:var(--cyan);">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l5-5"/></svg>
+                  测距
+                </div>
+                <div class="icon-chip sq">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- 原版钛黑主卡 -->
+            <div class="card">
+              <div class="row-between">
+                <div class="pill ok"><span class="dot"></span>外出护航中</div>
+                <span style="font-size:11px;color:var(--t3);">自动解闭锁 · 开</span>
+              </div>
+              <div class="rssi-row">
+                <div style="display:flex;align-items:flex-end;">
+                  <span class="rssi-val">-58</span>
+                  <span class="rssi-unit">dBm</span>
+                </div>
+                <div class="dist-box">
+                  <div class="dist-label">车距估计</div>
+                  <div class="dist-val">约 1.5m · 1s 前</div>
+                </div>
+              </div>
+              <div class="tiles-4">
+                <div class="tile"><div class="tile-k">网络</div><div class="tile-v">移动</div></div>
+                <div class="tile"><div class="tile-k">蓝牙</div><div class="tile-v">已开</div></div>
+                <div class="tile"><div class="tile-k">采样</div><div class="tile-v">1.2s</div></div>
+                <div class="tile"><div class="tile-k">守护</div><div class="tile-v">运行</div></div>
+              </div>
+              <div class="btn-row">
+                <div class="btn-primary">纯解锁</div>
+                <div class="btn-secondary">纯闭锁</div>
+              </div>
+              <div class="radar-link">实时信号曲线 ›</div>
+            </div>
+
+            <!-- 原版钛黑自动控车总闸 -->
+            <div class="card">
+              <div class="card-head">
+                <div class="head-ico" style="color:var(--cyan);">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                </div>
+                <div style="flex:1;">
+                  <div class="head-title">自动控车总闸</div>
+                  <div class="head-sub">观察模式只记录不控车；临时暂停自动恢复</div>
+                </div>
+                <div class="pill ok"><span class="dot"></span>正常</div>
+              </div>
+              <div class="divider"></div>
+              <div class="row-between">
+                <div>
+                  <div style="font-size:12px;font-weight:500;">观察模式（仅记录不控车）</div>
+                  <div style="font-size:10px;color:var(--t3);">OBSERVE_ONLY_MODE</div>
+                </div>
+                <div class="switch"><div class="switch-knob"></div></div>
+              </div>
+              <div class="mini-row">
+                <div class="mini-btn">10 分钟</div>
+                <div class="mini-btn">30 分钟</div>
+                <div class="mini-btn">2 小时</div>
+                <div class="mini-btn ok">解除</div>
+              </div>
+            </div>
+
+            <!-- 原版钛黑通用适配环境 -->
+            <div class="card">
+              <div class="card-head">
+                <div class="head-ico" style="color:var(--blue);">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                </div>
+                <div style="flex:1;">
+                  <div class="head-title">通用适配环境</div>
+                  <div class="head-sub">ColorOS 16 · Android 16</div>
+                </div>
+                <div class="pill ok"><span class="dot"></span>ColorOS 满血</div>
+              </div>
+              <div class="divider"></div>
+              <div class="check-row"><span class="check-k">ROM 阵营</span><span class="check-v"><span class="sdot"></span>ColorOS</span></div>
+              <div class="check-row"><span class="check-k">Root 管理器</span><span class="check-v"><span class="sdot"></span>KernelSU</span></div>
+              <div class="check-row"><span class="check-k">90 守护心跳</span><span class="check-v"><span class="sdot"></span>鲜活</span></div>
+            </div>
+          </div>
+
+          <div class="dock-highlight-ring"></div>
+          <div class="frosted-dock-wrap">
+            <div class="frosted-dock">
+              <div class="dock-item active">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                状态
+              </div>
+              <div class="dock-item">
+                <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                历史
+              </div>
+              <div class="dock-item">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6"/></svg>
+                设置
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-caption"><span>02</span>钛黑模式 · 悬浮白色磨砂透明底栏</div>
+    </div>
+
+    <!-- ==================== 3. 钛黑 · 设置页（含作者 mito） ==================== -->
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="screen theme-dark">
+          <div class="statusbar">
+            <span>16:34</span>
+            <div class="camera-dot"></div>
+            <div class="sb-right"><span>5G</span><span>88%</span></div>
+          </div>
+
+          <div class="content">
+            <div class="page-header">
+              <div>
+                <div class="page-title">控制与调参</div>
+                <div class="page-sub">config.conf 与白名单 · 8s 热重载</div>
+              </div>
+              <div class="header-actions">
+                <div class="icon-chip" style="color:var(--cyan);">诊断</div>
+              </div>
+            </div>
+
+            <!-- 原版外观卡 -->
+            <div class="card">
+              <div class="card-head">
+                <div class="head-ico" style="color:var(--violet);">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><circle cx="12" cy="15" r="1"/></svg>
+                </div>
+                <div style="flex:1;">
+                  <div class="head-title">外观</div>
+                  <div class="head-sub">只换配色，不改布局</div>
+                </div>
+                <div class="pill muted"><span class="dot"></span>夜间</div>
+              </div>
+              <div class="divider"></div>
+              <div class="chips-row" style="margin-top:0;">
+                <div class="chip">跟随系统</div>
+                <div class="chip">白天</div>
+                <div class="chip active">夜间</div>
+              </div>
+            </div>
+
+            <!-- 原版伪 UWB 阈值卡 -->
+            <div class="card">
+              <div class="card-head">
+                <div class="head-ico" style="color:var(--cyan);">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l5-5"/></svg>
+                </div>
+                <div style="flex:1;">
+                  <div class="head-title">伪 UWB 阈值与标定</div>
+                  <div class="head-sub">靠车自动解闭锁灵敏度</div>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="row-between" style="margin-bottom:6px;">
+                <span style="font-size:12px;font-weight:500;">自动解锁 / 离车闭锁</span>
+                <div class="switch on"><div class="switch-knob"></div></div>
+              </div>
+              <div class="slider-block">
+                <div class="slider-head"><span class="k">贴门秒开阈值</span><span class="v">-52 dBm</span></div>
+                <div class="track"><div class="track-fill" style="width:74%;"><div class="thumb"></div></div></div>
+              </div>
+              <div class="slider-block">
+                <div class="slider-head"><span class="k">离车自动闭锁</span><span class="v">-78 dBm</span></div>
+                <div class="track"><div class="track-fill" style="width:32%;"><div class="thumb"></div></div></div>
+              </div>
+            </div>
+
+            <!-- 新增：关于卡片（原版风格 + 作者 mito） -->
+            <div class="card">
+              <div class="card-head">
+                <div class="head-ico" style="color:var(--t2);">
+                  <svg class="ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                </div>
+                <div style="flex:1;">
+                  <div class="head-title">关于</div>
+                  <div class="head-sub">领克 08 通用版蓝牙数字钥匙套件</div>
+                </div>
+                <div class="pill muted">v2.1.3</div>
+              </div>
+              <div class="divider"></div>
+              <div class="check-row">
+                <span class="check-k">作者</span>
+                <span class="author-pill">mito</span>
+              </div>
+              <div class="check-row">
+                <span class="check-k">适用车型</span>
+                <span class="check-v">领克 08（全系已 Root Android）</span>
+              </div>
+              <div class="check-row">
+                <span class="check-k">运行方式</span>
+                <span class="check-v" style="color:var(--t2);">本地离线 · 诊断自动脱敏</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dock-highlight-ring"></div>
+          <div class="frosted-dock-wrap">
+            <div class="frosted-dock">
+              <div class="dock-item">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                状态
+              </div>
+              <div class="dock-item">
+                <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                历史
+              </div>
+              <div class="dock-item active">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6"/></svg>
+                设置
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-caption"><span>03</span>设置页 · 保持原风格 + 底部新增作者 mito</div>
+    </div>
+  </div>
+</body>
+</html>
