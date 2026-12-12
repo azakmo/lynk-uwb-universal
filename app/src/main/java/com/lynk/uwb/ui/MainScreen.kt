@@ -43,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -196,34 +195,35 @@ private fun BottomNavBar(
     val hazeStyle = remember(isDark) {
         if (isDark) {
             HazeStyle(
-                backgroundColor = Color(0xFF1A1C22),
-                tints = listOf(HazeTint(Color.White.copy(alpha = 0.16f))),
-                blurRadius = 26.dp,
-                noiseFactor = 0.06f,
+                backgroundColor = Color(0xFF14161C),
+                tints = listOf(HazeTint(Color.White.copy(alpha = 0.14f))),
+                blurRadius = 14.dp,
+                noiseFactor = 0.05f,
             )
         } else {
             HazeStyle(
-                backgroundColor = Color(0xFFF6F8FC),
-                tints = listOf(HazeTint(Color.White.copy(alpha = 0.62f))),
-                blurRadius = 24.dp,
+                backgroundColor = Color(0xFFF2F2F7),
+                tints = listOf(HazeTint(Color.White.copy(alpha = 0.26f))),
+                blurRadius = 12.dp,
                 noiseFactor = 0.04f,
             )
         }
     }
 
-    val dockFillBrush = remember(isDark) {
+    // 仅保留极轻的玻璃镜面高光，不再叠加高不透明度白底
+    val dockSpecularBrush = remember(isDark) {
         if (isDark) {
             Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = 0.22f),
-                    Color(0xFFF2F5FA).copy(alpha = 0.12f),
+                    Color.White.copy(alpha = 0.14f),
+                    Color.White.copy(alpha = 0.03f),
                 ),
             )
         } else {
             Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = 0.72f),
-                    Color(0xFFF4F7FC).copy(alpha = 0.54f),
+                    Color.White.copy(alpha = 0.22f),
+                    Color.White.copy(alpha = 0.06f),
                 ),
             )
         }
@@ -233,39 +233,44 @@ private fun BottomNavBar(
         if (isDark) {
             Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = 0.44f),
-                    Color.White.copy(alpha = 0.15f),
+                    Color.White.copy(alpha = 0.45f),
+                    Color.White.copy(alpha = 0.14f),
                 ),
             )
         } else {
             Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = 0.96f),
-                    Color(0xFF0F172A).copy(alpha = 0.09f),
+                    Color.White.copy(alpha = 0.92f),
+                    Color(0xFF0F172A).copy(alpha = 0.14f),
                 ),
             )
         }
     }
 
+    // 选中胶囊同样保持通透磨砂感，不遮挡后方透出的模糊轮廓
     val activePillBrush = remember(isDark) {
         if (isDark) {
             Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = 0.92f),
-                    Color(0xFFF2F5FC).copy(alpha = 0.80f),
+                    Color.White.copy(alpha = 0.30f),
+                    Color.White.copy(alpha = 0.14f),
                 ),
             )
         } else {
             Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = 0.96f),
-                    Color.White.copy(alpha = 0.80f),
+                    Color.White.copy(alpha = 0.56f),
+                    Color.White.copy(alpha = 0.26f),
                 ),
             )
         }
     }
 
-    val activePillBorder = if (isDark) Color.White.copy(alpha = 0.95f) else Color.White
+    val activePillBorder = if (isDark) {
+        Color.White.copy(alpha = 0.48f)
+    } else {
+        Color.White.copy(alpha = 0.88f)
+    }
 
     Box(
         modifier = modifier
@@ -273,19 +278,14 @@ private fun BottomNavBar(
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
+        // 注意：不对半透明玻璃容器使用 Modifier.shadow()，避免实心阴影底板破坏透底磨砂感
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .shadow(
-                    elevation = if (isDark) 18.dp else 12.dp,
-                    shape = dockShape,
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.14f),
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.65f else 0.16f),
-                )
                 .clip(dockShape)
                 .hazeEffect(state = hazeState, style = hazeStyle)
-                .background(dockFillBrush)
+                .background(dockSpecularBrush)
                 .border(1.dp, dockBorderBrush, dockShape)
                 .padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -294,9 +294,10 @@ private fun BottomNavBar(
             tabs.forEachIndexed { index, tab ->
                 val active = selected == index
                 val targetTint = when {
+                    active && isDark -> Color.White
                     active -> Color(0xFF111114)
-                    isDark -> Color.White.copy(alpha = 0.74f)
-                    else -> Color(0xFF111114).copy(alpha = 0.52f)
+                    isDark -> Color.White.copy(alpha = 0.68f)
+                    else -> Color(0xFF111114).copy(alpha = 0.58f)
                 }
                 val tint by animateColorAsState(
                     targetValue = targetTint,
