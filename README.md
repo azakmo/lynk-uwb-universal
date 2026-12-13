@@ -8,12 +8,18 @@
 通过后台监听蓝牙底层 `btm_acl` 信号强度（RSSI）并结合领克官方数字钥匙服务（`:dkservice`），在保持在家休眠态近 0 额外耗电的前提下，实现接近 UWB 体验的**靠近自动纯解锁、离车自动纯闭锁**，同时支持**桌面液态玻璃小组件、下拉快捷磁贴「领克总守护」、息屏音量键盲操、到家 Wi-Fi 围栏自动休眠**与**实车两步快速标定**。
 
 > **适用边界**：本套件仅针对 **领克 08** 蓝牙数字钥匙协议（`com.lynkco.customer`），不适用于其他车型；需设备已获取 Root 权限，并提前在领克官方 App 中完成蓝牙数字钥匙开通与绑定。
+>
+> **开源协议与免责声明**：
+> - 本项目基于 **GNU GPL-3.0** 协议完全免费开源，**严禁闭源二次打包或商业倒卖**；
+> - 本项目为个人非官方开源工具，与领克汽车 / 吉利控股集团无任何关联；App 图标中的品牌几何与灯组视觉元素版权归原权利人所有，仅作个人车主识别用途；
+> - 车辆解闭锁涉及财产与人身安全，受蓝牙信号波动、手机系统策略与环境干扰影响，可能出现延迟解锁、误解锁或未自动落锁情况。**使用者需自行承担全部风险，离车时请务必确认车辆已实际落锁**；
+> - **有问题请自行排查**：本项目为个人开源分享，不提供一对一售后支持。遇到异常请先完整阅读本文档，并使用 App 右上角「诊断」导出脱敏报告，配合仓库内置的 AI 排障 Skill（`skills/lynk08-uwb-troubleshoot/SKILL.md`）自行定位。
 
 ---
 
 ## 实机界面讲解
 
-以下截图采自真我 GT8（Android 16 / ColorOS 16 / KernelSU）实机画面（`v2.2.1` 在此基础上新增了模块版本展示、滑块防误触锁、液态玻璃小组件与「领克总守护」下拉磁贴）。
+以下截图采自真我 GT8（Android 16 / ColorOS 16 / KernelSU）实机画面（`v2.2.2` 在此基础上新增了领克 08 液态玻璃图标、紧凑型 2×2 液态玻璃小组件、68ms 轻量刷新、模块版本展示、滑块防误触锁、「领克总守护」下拉磁贴与内置 GitHub 一键检查更新）。
 
 ### 1. 状态页：环境自检与实时控车
 
@@ -44,7 +50,7 @@
 
 - **外观与守护总控（左图）**：支持跟随系统 / 白天 / 夜间配色；独立开关总守护、伪 UWB 自动解闭锁、息屏音量键盲操（默认关闭，按需开启）；右上角 **「诊断」** 按钮可一键导出脱敏排障报告至 `/sdcard/Download/`。
 - **实车两步自动标定 RSSI（左图底部）**：不同手机蓝牙天线衰减差异极大，直接在领克 08 旁完成「贴主驾门把手 3 秒采样 + 退至理想闭锁距离 3 秒采样」，系统自动推算整套解锁/闭锁/逼近阈值并热生效，无需手算 dBm。
-- **精细阈值调参（右图）**：所有参数写入 `/data/adb/lynk_key/config.conf` 并支持 8 秒内热重载。`v2.2.1` 起滑块区域默认处于**防误触锁定态**，点击滑块或顶部「解锁调整」按钮并确认弹窗后方可拖动，保存或应用标定后自动重新上锁。
+- **精细阈值调参（右图）**：所有参数写入 `/data/adb/lynk_key/config.conf` 并支持 8 秒内热重载。`v2.2.1+` 起滑块区域默认处于**防误触锁定态**，点击滑块或顶部「解锁调整」按钮并确认弹窗后方可拖动，保存或应用标定后自动重新上锁。
 
 ---
 
@@ -63,7 +69,7 @@
 4. *仅从旧版 `/data/adb/service.d/` 专机脚本迁移的用户注意*：刷入前请先备份并删除旧 `/data/adb/service.d/90_lynk_key_guard.sh`、`91_lynk_volkey_guard.sh`、`92_lynk_autokey_guard.sh`，以及卸载旧 `lynk_alarm_wl` 模块，避免双进程争抢锁；原有的 `/data/adb/lynk_key/config.conf`、`home_ssids.conf` 与历史记录会自动保留。
 
 ### 第 2 步：安装并授权配套客户端 APK
-1. 安装 **`lynk08-uwb-universal-v2.2.1.apk`**（包名 `com.lynk.uwb`）。
+1. 安装 **`lynk08-uwb-universal-v2.2.2.apk`**（包名 `com.lynk.uwb`）。
 2. 打开客户端，在弹出的 Root 授权提示中授予 **永久允许**（KernelSU 用户请确认已在管理器中为 `com.lynk.uwb` 开启超级用户权限）。
 3. 进入状态页，查看「通用适配环境」卡片：
    - **已刷模块版本** 应显示 `v2.2.0`（绿灯）；
@@ -138,7 +144,7 @@
 1. **全 Root 框架兼容**：标准模块封装，兼容 Magisk / KernelSU / APatch；自动探测 BusyBox，统一显式调用 `/system/bin/ps` 规避 `ASH_STANDALONE` 差异；卸载模块时 `uninstall.sh` 自动停服并清理托管文件。
 2. **分层 ROM 保活适配（Adapter）**：
    - **AOSP 通用底座（全机型必走）**：Doze 白名单、`appops` 后台与精确闹钟放行、`standby-bucket active`、`:dkservice` `oom_score_adj=-800`、动态探测 `cgroup.freeze`、外出态 25s 冷却轻量直发 `BROADCAST_TRIGGER` 兜底心跳。
-   - **ColorOS / Realme UI / OnePlus 满血适配器**：内置 `hans_wake.dex`（运行时安全托管至 `/data/system/lynk08_uwb/hans_wake.dex`，权限 `0:1000 0750/0440`），在外出态维持 `Hans FreezerExempt` 免冻与 `StageProtect` 防 `o-kill`；`post-fs-data.sh` 动态读取原厂 `/system_ext/oplus/sys_alarm_filterpackages_list.xml`（兼容 CRLF 换行）增量注入 `com.lynkco.customer` 后 bind mount，异常时自动优雅降级为 `aosp_fallback`。
+   - **ColorOS / Realme UI / OnePlus 满血适配器**：内置 `hans_wake.dex`（透明开源，对应源码见 [`assets_src/LynkHansWake.java`](assets_src/LynkHansWake.java)；运行时安全托管至 `/data/system/lynk08_uwb/hans_wake.dex`，权限 `0:1000 0750/0440`），在外出态维持 `Hans FreezerExempt` 免冻与 `StageProtect` 防 `o-kill`；`post-fs-data.sh` 动态读取原厂 `/system_ext/oplus/sys_alarm_filterpackages_list.xml`（兼容 CRLF 换行）增量注入 `com.lynkco.customer` 后 bind mount，异常时自动优雅降级为 `aosp_fallback`。
 3. **经过实车打磨的状态机防回归设计**：
    - 内核级 `flock`（无 `flock` 时自动回退可回收目录锁）避免并发发令竞争；
    - GATT 严格三态与真断连 200ms/250ms 防竞态重上膛、冷连握手 2s+5s 两段静默补发、真断连 3s 冷却压缩、离车 5s 防边缘回弹；
@@ -161,7 +167,7 @@
 
 ## 遇到问题？使用仓库内置 AI 排障 Skill
 
-本仓库内置了一套专门针对 `lynk-uwb-universal`（已同步更新至 `v2.2.0` / `v2.2.1`）的 **AI 诊断与排障 Skill**：
+本仓库内置了一套专门针对 `lynk-uwb-universal`（已同步更新至 `v2.2.x`）的 **AI 诊断与排障 Skill**：
 
 - 排障 Skill 文件：[`skills/lynk08-uwb-troubleshoot/SKILL.md`](skills/lynk08-uwb-troubleshoot/SKILL.md)
 
@@ -182,7 +188,7 @@ lynk-uwb-universal/
 │   ├── screenshots/                    # 实机界面截图
 │   └── mockups/                        # UI 磨砂底栏设计参考稿
 ├── skills/
-│   └── lynk08-uwb-troubleshoot/        # 专用 AI 问题排查 Skill（已同步至 v2.2.1）
+│   └── lynk08-uwb-troubleshoot/        # 专用 AI 问题排查 Skill（已同步至 v2.2.x）
 │       └── SKILL.md
 └── scripts/
     ├── build_module_zip.sh             # 白名单打包通用 Root 模块 ZIP
@@ -208,12 +214,12 @@ gradle assembleRelease --no-daemon
 ## 验证状态与已知边界
 
 - **已实测通过**：
-  - 真我 GT8（Android 16 / ColorOS 16 / KernelSU）完整冷重启与桌面交互验收：Root 模块 `v2.2.0` + 客户端 `v2.2.1` 组合就绪，`ColorOS 满血` 模式、Alarm 白名单 bind mount、`/data/system/lynk08_uwb/hans_wake.dex` 托管、`HOLD_OK + STAGE_PROTECT=OK`、`90/91/92` 三守护、开机 `logd` 探针、液态玻璃小组件与「领克总守护」下拉磁贴状态同步均已验证；
+  - 真我 GT8（Android 16 / ColorOS 16 / KernelSU）完整冷重启与实车基础验收：Root 模块 `v2.2.0` + 客户端 `v2.2.2` 组合就绪，`ColorOS 满血` 模式、Alarm 白名单 bind mount、`/data/system/lynk08_uwb/hans_wake.dex` 托管、`HOLD_OK + STAGE_PROTECT=OK`、`90/91/92` 三守护、开机 `logd` 探针、实车自动解闭锁、液态玻璃小组件与「领克总守护」下拉磁贴状态同步均已验证；
   - 离线自动化回归 `scripts/test_universal.sh` 与状态机回放单测 `scripts/test_92_replay.sh` 全部通过。
-- **待实测与跨机型边界**：
-  - 真我 GT8 上 `v2.2.0` 新特性（非对称 RSSI 滤波、有线充电防误锁、自动回锁单次重开）的实车全链路体验及 1~2 天连续待机耗电对比正在实车验证中；
-  - 非 ColorOS 机型（HyperOS / OriginOS / OneUI / 类原生 AOSP）的熄屏蓝牙扫描稳定性与 `btm_acl` 日志输出能力因厂商 ROM 策略而异，Magisk / APatch 暂以脚本规范兼容与离线单测为主、尚未全量实车抽测。
+- **跨机型边界与自助说明**：
+  - 非 ColorOS 机型（HyperOS / OriginOS / OneUI / 类原生 AOSP）的熄屏蓝牙扫描稳定性与 `btm_acl` 日志输出能力因厂商 ROM 策略而异，Magisk / APatch 暂以脚本规范兼容与离线单测为主、尚未全量实车抽测；
+  - **不同机型与 ROM 差异较大，使用中若遇到任何问题请自行排查**（建议使用 App 右上角「诊断」导出脱敏报告 + 仓库内置 AI 排障 Skill 定位，欢迎提交 PR 补充机型适配）。
 
 ---
 
-*Author: mito*
+*License: [GNU GPL-3.0](LICENSE) · Author: mito*

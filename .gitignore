@@ -19,6 +19,7 @@ dist/
 *.dex
 *.jks
 *.keystore
+keystore.properties
 
 # Local Codex collaboration scratch & logs
 collab/

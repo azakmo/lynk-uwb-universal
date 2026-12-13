@@ -1,0 +1,53 @@
+name: 问题反馈（请先自行排查并脱敏日志）
+description: 使用前请先阅读 README 与内置 AI 排障 Skill，切勿粘贴未脱敏的蓝牙 MAC 或家庭 Wi-Fi 名称
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **提醒**：本项目为个人开源免费分享，**不提供一对一售后支持**，遇到问题请优先使用 App 右上角「诊断」导出报告，并配合仓库内 `skills/lynk08-uwb-troubleshoot/SKILL.md` 自行排查。
+        > **隐私警告**：切勿直接粘贴原始 `home_ssids.conf`、`CAR_BLE_MAC` 或未脱敏的原始日志，避免在公开页面暴露你的家庭 Wi-Fi 与车辆蓝牙 MAC。
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已完整阅读 README 安装与标定步骤，并在实车完成了「两步自动标定 RSSI」
+          required: true
+        - label: 我已确认领克官方 App 蓝牙数字钥匙在手机内手动解闭锁正常，且已放行系统后台权限
+          required: true
+        - label: 我已对日志/截图中的个人隐私（家庭 Wi-Fi SSID、车辆蓝牙 MAC 等）完成脱敏
+          required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: 手机型号 / 系统版本 / Root 管理器
+      placeholder: 例如：真我 GT8 / Android 16 (ColorOS 16) / KernelSU
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Root 模块版本 & 客户端 APK 版本
+      placeholder: 例如：模块 v2.2.0 / 客户端 v2.2.2
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 现象描述与复现步骤
+      placeholder: 请简述具体现象（如靠车不解锁、离车不闭锁、熄屏断连、小组件状态不同步等）以及你已做过的排查。
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 脱敏诊断报告关键片段（可选）
+      placeholder: 请优先使用客户端右上角「诊断」按钮导出脱敏报告后节选粘贴。
+      render: text
