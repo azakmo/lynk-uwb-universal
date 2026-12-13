@@ -7,8 +7,12 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
+import android.service.quicksettings.TileService
 import android.widget.RemoteViews
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import com.lynk.uwb.MainActivity
 import com.lynk.uwb.R
 import com.lynk.uwb.data.LynkRepository
@@ -19,6 +23,9 @@ import com.lynk.uwb.data.SystemSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -30,18 +37,31 @@ object WidgetActions {
     const val TOGGLE_ALL = "com.lynk.uwb.WIDGET_ACTION_TOGGLE_ALL"
 }
 
+private enum class PillLevel { OK, WARN, ERR }
+
 object LynkWidgetUpdater {
-    suspend fun refreshAll(context: Context, snapshot: SystemSnapshot? = null) {
+    private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+
+    /**
+     * 刷新全部 2×2 / 4×2 桌面小组件。
+     * @param forceRefresh 主动点击（刷新 / 解闭锁 / 切换总守护 / 磁贴联动）时必须为 true，
+     *                     跳过 20s 快照缓存，避免旧缓存覆盖刚操作的新状态。
+     */
+    suspend fun refreshAll(
+        context: Context,
+        snapshot: SystemSnapshot? = null,
+        forceRefresh: Boolean = false,
+    ) {
         val appCtx = context.applicationContext
         val mgr = AppWidgetManager.getInstance(appCtx)
         val ids4x2 = mgr.getAppWidgetIds(ComponentName(appCtx, LynkWidget4x2Provider::class.java))
         val ids2x2 = mgr.getAppWidgetIds(ComponentName(appCtx, LynkWidget2x2Provider::class.java))
         if (ids4x2.isEmpty() && ids2x2.isEmpty()) return
 
-        // 广播入口优先复用最近一次有效快照，避免 onReceive 里再跑 14s 重脚本（P1-26）
         val snap = snapshot
-            ?: LynkRepository.peekSnapshot(20_000L)
+            ?: (if (forceRefresh) null else LynkRepository.peekSnapshot(20_000L))
             ?: LynkRepository.fetchSnapshot()
+
         if (ids4x2.isNotEmpty()) {
             val rv = build4x2Views(appCtx, snap)
             ids4x2.forEach { mgr.updateAppWidget(it, rv) }
@@ -53,53 +73,50 @@ object LynkWidgetUpdater {
     }
 
     /**
-     * 极速局部刷新：翻转 paused 后 <100ms 立即变更按钮文字与底色，不等完整诊断脚本
+     * 极速刷新：翻转 paused 后 <100ms 立即更新整组按钮与状态胶囊（附带全部点击 PendingIntent），
+     * 避免 ColorOS 桌面使用 partiallyUpdateAppWidget 时丢背景或丢点击响应。
      */
     fun applyFastToggleUi(context: Context, target: PauseTarget, nowPaused: Boolean) {
+        if (target != PauseTarget.ALL) return
         val appCtx = context.applicationContext
         val mgr = AppWidgetManager.getInstance(appCtx)
         val ids4x2 = mgr.getAppWidgetIds(ComponentName(appCtx, LynkWidget4x2Provider::class.java))
         val ids2x2 = mgr.getAppWidgetIds(ComponentName(appCtx, LynkWidget2x2Provider::class.java))
+        val nowTime = "${timeFmt.format(Date())} 更新"
 
-        if (target == PauseTarget.ALL) {
-            if (ids4x2.isNotEmpty()) {
-                val rv = RemoteViews(appCtx.packageName, R.layout.widget_lynk_4x2)
-                if (nowPaused) {
-                    rv.setTextViewText(R.id.widget_mode_badge, "已暂停")
-                    rv.setTextColor(R.id.widget_mode_badge, Color.parseColor("#FFF59E0B"))
-                    rv.setTextViewText(R.id.widget_btn_toggle_all, "总守护:关")
-                    rv.setTextColor(R.id.widget_btn_toggle_all, Color.parseColor("#FFFBBF24"))
-                    rv.setInt(R.id.widget_btn_toggle_all, "setBackgroundResource", R.drawable.widget_btn_guard_off)
-                } else {
-                    rv.setTextViewText(R.id.widget_mode_badge, "同步中")
-                    rv.setTextColor(R.id.widget_mode_badge, Color.parseColor("#FF2DD4BF"))
-                    rv.setTextViewText(R.id.widget_btn_toggle_all, "总守护:开")
-                    rv.setTextColor(R.id.widget_btn_toggle_all, Color.parseColor("#FF5EEAD4"))
-                    rv.setInt(R.id.widget_btn_toggle_all, "setBackgroundResource", R.drawable.widget_btn_guard_on)
-                }
-                ids4x2.forEach { mgr.partiallyUpdateAppWidget(it, rv) }
-            }
-            if (ids2x2.isNotEmpty()) {
-                val rv = RemoteViews(appCtx.packageName, R.layout.widget_lynk_2x2)
-                if (nowPaused) {
-                    rv.setTextViewText(R.id.widget_mode_badge, "总守护已暂停")
-                    rv.setTextColor(R.id.widget_mode_badge, Color.parseColor("#FFFBBF24"))
-                    rv.setTextViewText(R.id.widget_btn_toggle_all, "总守护：已暂停")
-                    rv.setTextColor(R.id.widget_btn_toggle_all, Color.parseColor("#FFFBBF24"))
-                    rv.setInt(R.id.widget_btn_toggle_all, "setBackgroundResource", R.drawable.widget_btn_guard_off)
-                } else {
-                    rv.setTextViewText(R.id.widget_mode_badge, "守护已恢复")
-                    rv.setTextColor(R.id.widget_mode_badge, Color.parseColor("#FF2DD4BF"))
-                    rv.setTextViewText(R.id.widget_btn_toggle_all, "总守护：运行中")
-                    rv.setTextColor(R.id.widget_btn_toggle_all, Color.parseColor("#FF5EEAD4"))
-                    rv.setInt(R.id.widget_btn_toggle_all, "setBackgroundResource", R.drawable.widget_btn_guard_on)
-                }
-                ids2x2.forEach { mgr.partiallyUpdateAppWidget(it, rv) }
-            }
-        } else if (target == PauseTarget.UWB && ids4x2.isNotEmpty()) {
+        if (ids2x2.isNotEmpty()) {
+            val rv = RemoteViews(appCtx.packageName, R.layout.widget_lynk_2x2)
+            applyPill(
+                appCtx,
+                rv,
+                text = if (nowPaused) "已暂停" else "守护中",
+                level = if (nowPaused) PillLevel.WARN else PillLevel.OK,
+            )
+            rv.setTextViewText(
+                R.id.widget_subtitle,
+                if (nowPaused) "总守护已暂停 · 仅保留手动控车" else "总守护已恢复 · 同步中...",
+            )
+            apply2x2GuardButton(appCtx, rv, nowPaused)
+            bind2x2Clicks(appCtx, rv)
+            ids2x2.forEach { mgr.updateAppWidget(it, rv) }
+        }
+
+        if (ids4x2.isNotEmpty()) {
             val rv = RemoteViews(appCtx.packageName, R.layout.widget_lynk_4x2)
-            rv.setTextViewText(R.id.widget_btn_toggle_uwb, if (nowPaused) "UWB:关" else "UWB:开")
-            ids4x2.forEach { mgr.partiallyUpdateAppWidget(it, rv) }
+            applyPill(
+                appCtx,
+                rv,
+                text = if (nowPaused) "已暂停" else "守护中",
+                level = if (nowPaused) PillLevel.WARN else PillLevel.OK,
+            )
+            rv.setTextViewText(
+                R.id.widget_guards_line,
+                if (nowPaused) "总守护已暂停 · 自动解闭锁与音量键已停用" else "总守护已恢复 · 正在同步后台状态...",
+            )
+            apply4x2GuardButton(appCtx, rv, nowPaused)
+            rv.setTextViewText(R.id.widget_updated_at, nowTime)
+            bind4x2Clicks(appCtx, rv)
+            ids4x2.forEach { mgr.updateAppWidget(it, rv) }
         }
     }
 
@@ -119,140 +136,137 @@ object LynkWidgetUpdater {
         )
     }
 
-    private fun build4x2Views(context: Context, snap: SystemSnapshot): RemoteViews {
-        val rv = RemoteViews(context.packageName, R.layout.widget_lynk_4x2)
-        val mode = snap.runtimeMode
-        val modeText = when (mode) {
-            RuntimeMode.NO_ROOT -> "无Root"
-            RuntimeMode.MODULE_DISABLED -> "模块已禁用"
-            RuntimeMode.TEMP_PAUSED -> "临时暂停"
-            RuntimeMode.OBSERVE_ONLY -> "观察模式"
-            RuntimeMode.ALL_PAUSED -> "已暂停"
-            RuntimeMode.HOME_SLEEP -> "在家休眠"
-            RuntimeMode.OUTSIDE_ACTIVE -> if (snap.isHealthy) "外出护航" else "需修复"
-            RuntimeMode.IDLE -> if (snap.isHealthy) "运行中" else "检查中"
+    private fun applyPill(context: Context, rv: RemoteViews, text: String, level: PillLevel) {
+        val (pillBg, dotRes, textColorRes) = when (level) {
+            PillLevel.OK -> Triple(R.drawable.widget_pill_ok, R.drawable.widget_dot_ok, R.color.widget_ok)
+            PillLevel.WARN -> Triple(R.drawable.widget_pill_warn, R.drawable.widget_dot_warn, R.color.widget_warn)
+            PillLevel.ERR -> Triple(R.drawable.widget_pill_err, R.drawable.widget_dot_err, R.color.widget_err)
         }
-        val modeColor = when {
-            mode == RuntimeMode.NO_ROOT || mode == RuntimeMode.MODULE_DISABLED -> Color.parseColor("#FFF43F5E")
-            mode == RuntimeMode.TEMP_PAUSED || mode == RuntimeMode.OBSERVE_ONLY -> Color.parseColor("#FFF59E0B")
-            mode == RuntimeMode.ALL_PAUSED || mode == RuntimeMode.HOME_SLEEP -> Color.parseColor("#FFF59E0B")
-            snap.isHealthy -> Color.parseColor("#FF2DD4BF")
-            else -> Color.parseColor("#FFF43F5E")
-        }
-        rv.setTextViewText(R.id.widget_mode_badge, modeText)
-        rv.setTextColor(R.id.widget_mode_badge, modeColor)
-
-        val rssiText = snap.uwb.lastRssi?.let { "${it} dBm" } ?: "-- dBm"
-        rv.setTextViewText(R.id.widget_rssi, rssiText)
-
-        val uwbStr = when {
-            snap.base.moduleDisabled -> "禁用"
-            snap.isTempPaused -> "暂停"
-            snap.config.observeOnlyMode -> "观察"
-            snap.uwb.paused -> "暂停"
-            snap.uwb.daemonAlive && snap.uwb.streamAlive -> "就绪"
-            snap.uwb.daemonAlive -> "待流"
-            else -> "离线"
-        }
-        val vkStr = when {
-            snap.base.moduleDisabled -> "禁用"
-            !snap.config.volKeyEnabled -> "关闭"
-            snap.base.allPaused || snap.volKey.paused -> "暂停"
-            snap.volKey.daemonAlive -> "就绪"
-            else -> "离线"
-        }
-        val guardStr = when {
-            snap.base.moduleDisabled -> "禁用"
-            snap.base.allPaused -> "总暂停"
-            snap.isTempPaused -> "临时暂停"
-            snap.config.observeOnlyMode -> "观察模式"
-            snap.runtimeMode == RuntimeMode.HOME_SLEEP -> "在家省电"
-            !snap.base.guardHeartbeatFresh -> "心跳过期"
-            snap.base.stageProtectActive -> "防杀OK"
-            snap.base.guardAlive -> "运行"
-            else -> "离线"
-        }
-        rv.setTextViewText(R.id.widget_guards_line, "伪UWB $uwbStr · 按键 $vkStr · 护航 $guardStr")
-
-        val lastEvt = snap.events.firstOrNull()
-        val lastEvtStr = if (lastEvt != null) {
-            val t = lastEvt.timeText.takeLast(8)
-            val rssiPart = lastEvt.rssi?.let { " (${it}dBm)" } ?: ""
-            "最近：$t [${lastEvt.source.label}] ${lastEvt.action.label}$rssiPart"
-        } else {
-            "最近记录：暂无"
-        }
-        rv.setTextViewText(R.id.widget_last_event, lastEvtStr)
-
-        if (snap.base.allPaused) {
-            rv.setTextViewText(R.id.widget_btn_toggle_all, "总守护:关")
-            rv.setTextColor(R.id.widget_btn_toggle_all, Color.parseColor("#FFFBBF24"))
-            rv.setInt(R.id.widget_btn_toggle_all, "setBackgroundResource", R.drawable.widget_btn_guard_off)
-        } else {
-            rv.setTextViewText(R.id.widget_btn_toggle_all, "总守护:开")
-            rv.setTextColor(R.id.widget_btn_toggle_all, Color.parseColor("#FF5EEAD4"))
-            rv.setInt(R.id.widget_btn_toggle_all, "setBackgroundResource", R.drawable.widget_btn_guard_on)
-        }
-
-        rv.setTextViewText(R.id.widget_btn_toggle_uwb, if (snap.uwb.paused) "UWB:关" else "UWB:开")
-
-        rv.setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
-        rv.setOnClickPendingIntent(R.id.widget_btn_refresh, actionPendingIntent(context, WidgetActions.REFRESH, 11))
-        rv.setOnClickPendingIntent(R.id.widget_btn_unlock, actionPendingIntent(context, WidgetActions.UNLOCK, 12))
-        rv.setOnClickPendingIntent(R.id.widget_btn_lock, actionPendingIntent(context, WidgetActions.LOCK, 13))
-        rv.setOnClickPendingIntent(R.id.widget_btn_toggle_uwb, actionPendingIntent(context, WidgetActions.TOGGLE_UWB, 14))
-        rv.setOnClickPendingIntent(R.id.widget_btn_toggle_all, actionPendingIntent(context, WidgetActions.TOGGLE_ALL, 15))
-        return rv
+        rv.setInt(R.id.widget_mode_pill, "setBackgroundResource", pillBg)
+        rv.setImageViewResource(R.id.widget_mode_dot, dotRes)
+        rv.setTextViewText(R.id.widget_mode_badge, text)
+        rv.setTextColor(R.id.widget_mode_badge, ContextCompat.getColor(context, textColorRes))
     }
 
-    private fun build2x2Views(context: Context, snap: SystemSnapshot): RemoteViews {
-        val rv = RemoteViews(context.packageName, R.layout.widget_lynk_2x2)
-        val modeText = when (snap.runtimeMode) {
-            RuntimeMode.NO_ROOT -> "无 Root"
-            RuntimeMode.MODULE_DISABLED -> "模块已禁用"
-            RuntimeMode.TEMP_PAUSED -> "临时暂停中"
-            RuntimeMode.OBSERVE_ONLY -> "观察模式"
-            RuntimeMode.ALL_PAUSED -> "总守护已暂停"
-            RuntimeMode.OUTSIDE_ACTIVE -> if (snap.isHealthy) "外出护航中" else "需修复"
-            RuntimeMode.HOME_SLEEP -> "在家休眠"
-            RuntimeMode.IDLE -> if (snap.isHealthy) "守护就绪" else "检查中"
-        }
-        rv.setTextViewText(R.id.widget_mode_badge, modeText)
-        rv.setTextColor(
-            R.id.widget_mode_badge,
-            when {
-                !snap.isHealthy -> Color.parseColor("#FFF43F5E")
-                snap.runtimeMode == RuntimeMode.TEMP_PAUSED ||
-                    snap.runtimeMode == RuntimeMode.OBSERVE_ONLY ||
-                    snap.runtimeMode == RuntimeMode.ALL_PAUSED -> Color.parseColor("#FFFBBF24")
-                else -> Color.parseColor("#FF2DD4BF")
-            }
-        )
-
-        val lastEvt = snap.events.firstOrNull()
-        val lastStr = if (lastEvt != null) {
-            val hhmm = lastEvt.timeText.takeLast(8).take(5)
-            "$hhmm ${lastEvt.source.label}${lastEvt.action.label}"
-        } else {
-            "伪UWB ${if (snap.uwb.daemonAlive && !snap.uwb.paused) "就绪" else "停用"}"
-        }
-        rv.setTextViewText(R.id.widget_last_event, lastStr)
-
-        if (snap.base.allPaused) {
-            rv.setTextViewText(R.id.widget_btn_toggle_all, "总守护：已暂停")
-            rv.setTextColor(R.id.widget_btn_toggle_all, Color.parseColor("#FFFBBF24"))
+    private fun apply2x2GuardButton(context: Context, rv: RemoteViews, allPaused: Boolean) {
+        if (allPaused) {
+            rv.setTextViewText(R.id.widget_btn_toggle_all, "守护已暂停 · 点此恢复")
+            rv.setTextColor(R.id.widget_btn_toggle_all, ContextCompat.getColor(context, R.color.widget_warn))
             rv.setInt(R.id.widget_btn_toggle_all, "setBackgroundResource", R.drawable.widget_btn_guard_off)
         } else {
-            rv.setTextViewText(R.id.widget_btn_toggle_all, "总守护：运行中")
-            rv.setTextColor(R.id.widget_btn_toggle_all, Color.parseColor("#FF5EEAD4"))
+            rv.setTextViewText(R.id.widget_btn_toggle_all, "守护运行中 · 点此暂停")
+            rv.setTextColor(R.id.widget_btn_toggle_all, ContextCompat.getColor(context, R.color.widget_ok))
             rv.setInt(R.id.widget_btn_toggle_all, "setBackgroundResource", R.drawable.widget_btn_guard_on)
         }
+    }
 
+    private fun apply4x2GuardButton(context: Context, rv: RemoteViews, allPaused: Boolean) {
+        if (allPaused) {
+            rv.setTextViewText(R.id.widget_btn_toggle_all, "恢复守护")
+            rv.setTextColor(R.id.widget_btn_toggle_all, ContextCompat.getColor(context, R.color.widget_warn))
+            rv.setInt(R.id.widget_btn_toggle_all, "setBackgroundResource", R.drawable.widget_btn_guard_off)
+        } else {
+            rv.setTextViewText(R.id.widget_btn_toggle_all, "暂停守护")
+            rv.setTextColor(R.id.widget_btn_toggle_all, ContextCompat.getColor(context, R.color.widget_ok))
+            rv.setInt(R.id.widget_btn_toggle_all, "setBackgroundResource", R.drawable.widget_btn_guard_on)
+        }
+    }
+
+    private fun resolvePill(snap: SystemSnapshot): Pair<String, PillLevel> {
+        val mode = snap.runtimeMode
+        return when (mode) {
+            RuntimeMode.NO_ROOT -> "无 Root" to PillLevel.ERR
+            RuntimeMode.MODULE_DISABLED -> "模块禁用" to PillLevel.ERR
+            RuntimeMode.TEMP_PAUSED -> "临时暂停" to PillLevel.WARN
+            RuntimeMode.OBSERVE_ONLY -> "观察模式" to PillLevel.WARN
+            RuntimeMode.ALL_PAUSED -> "已暂停" to PillLevel.WARN
+            RuntimeMode.HOME_SLEEP -> "在家休眠" to PillLevel.OK
+            RuntimeMode.OUTSIDE_ACTIVE -> if (snap.isHealthy) "守护中" to PillLevel.OK else "需修复" to PillLevel.ERR
+            RuntimeMode.IDLE -> if (snap.isHealthy) "守护中" to PillLevel.OK else "需检查" to PillLevel.WARN
+        }
+    }
+
+    private fun bind2x2Clicks(context: Context, rv: RemoteViews) {
         rv.setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
         rv.setOnClickPendingIntent(R.id.widget_btn_refresh, actionPendingIntent(context, WidgetActions.REFRESH, 21))
         rv.setOnClickPendingIntent(R.id.widget_btn_unlock, actionPendingIntent(context, WidgetActions.UNLOCK, 22))
         rv.setOnClickPendingIntent(R.id.widget_btn_lock, actionPendingIntent(context, WidgetActions.LOCK, 23))
         rv.setOnClickPendingIntent(R.id.widget_btn_toggle_all, actionPendingIntent(context, WidgetActions.TOGGLE_ALL, 24))
+    }
+
+    private fun bind4x2Clicks(context: Context, rv: RemoteViews) {
+        rv.setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
+        rv.setOnClickPendingIntent(R.id.widget_btn_refresh, actionPendingIntent(context, WidgetActions.REFRESH, 11))
+        rv.setOnClickPendingIntent(R.id.widget_btn_unlock, actionPendingIntent(context, WidgetActions.UNLOCK, 12))
+        rv.setOnClickPendingIntent(R.id.widget_btn_lock, actionPendingIntent(context, WidgetActions.LOCK, 13))
+        rv.setOnClickPendingIntent(R.id.widget_btn_toggle_all, actionPendingIntent(context, WidgetActions.TOGGLE_ALL, 15))
+    }
+
+    private fun build4x2Views(context: Context, snap: SystemSnapshot): RemoteViews {
+        val rv = RemoteViews(context.packageName, R.layout.widget_lynk_4x2)
+        val (pillText, pillLevel) = resolvePill(snap)
+        applyPill(context, rv, pillText, pillLevel)
+
+        val sceneStr = when (snap.runtimeMode) {
+            RuntimeMode.NO_ROOT -> "未获得 Root 权限"
+            RuntimeMode.MODULE_DISABLED -> "请在 Root 管理器启用模块"
+            RuntimeMode.TEMP_PAUSED -> "临时暂停剩余 ${snap.tempPauseText}"
+            RuntimeMode.OBSERVE_ONLY -> "观察模式 · 仅记录不控车"
+            RuntimeMode.ALL_PAUSED -> "总守护已暂停 · 仅保留手动控车"
+            RuntimeMode.HOME_SLEEP -> "在家休眠 · 0 耗电待机中"
+            RuntimeMode.OUTSIDE_ACTIVE -> {
+                val rssiPart = snap.uwb.lastRssi?.let { " · ${it} dBm" } ?: ""
+                val uwbPart = if (snap.uwb.daemonAlive && !snap.uwb.paused) "UWB 守护正常" else "UWB 停用"
+                "外出巡航$rssiPart · $uwbPart"
+            }
+            RuntimeMode.IDLE -> if (snap.isHealthy) "守护就绪 · 蓝牙已就绪" else "请打开 App 检查守护状态"
+        }
+        rv.setTextViewText(R.id.widget_guards_line, sceneStr)
+
+        val lastEvt = snap.events.firstOrNull()
+        val lastEvtStr = if (lastEvt != null) {
+            val hhmm = lastEvt.timeText.takeLast(8).take(5)
+            val rssiPart = lastEvt.rssi?.let { " (${it} dBm)" } ?: ""
+            "$hhmm · ${lastEvt.source.label}${lastEvt.action.label}$rssiPart"
+        } else {
+            "暂无自动或手动控车记录"
+        }
+        rv.setTextViewText(R.id.widget_last_event, lastEvtStr)
+        rv.setTextViewText(R.id.widget_updated_at, "${timeFmt.format(Date())} 更新")
+
+        apply4x2GuardButton(context, rv, snap.base.allPaused)
+        bind4x2Clicks(context, rv)
+        return rv
+    }
+
+    private fun build2x2Views(context: Context, snap: SystemSnapshot): RemoteViews {
+        val rv = RemoteViews(context.packageName, R.layout.widget_lynk_2x2)
+        val (pillText, pillLevel) = resolvePill(snap)
+        applyPill(context, rv, pillText, pillLevel)
+
+        val subtitleStr = when (snap.runtimeMode) {
+            RuntimeMode.NO_ROOT -> "请授予 Root 权限"
+            RuntimeMode.MODULE_DISABLED -> "模块已禁用"
+            RuntimeMode.TEMP_PAUSED -> "暂停剩余 ${snap.tempPauseText}"
+            RuntimeMode.OBSERVE_ONLY -> "观察模式 · 仅记录"
+            RuntimeMode.ALL_PAUSED -> "总守护已暂停"
+            RuntimeMode.HOME_SLEEP -> "在家休眠 · 省电中"
+            RuntimeMode.OUTSIDE_ACTIVE -> snap.uwb.lastRssi?.let { "外出巡航 · ${it} dBm" } ?: "外出巡航 · 已开启守护"
+            RuntimeMode.IDLE -> if (snap.isHealthy) "守护就绪 · 正常运行" else "请检查守护状态"
+        }
+        rv.setTextViewText(R.id.widget_subtitle, subtitleStr)
+
+        val lastEvt = snap.events.firstOrNull()
+        val lastStr = if (lastEvt != null) {
+            val hhmm = lastEvt.timeText.takeLast(8).take(5)
+            "$hhmm · ${lastEvt.source.label}${lastEvt.action.label}"
+        } else {
+            "暂无控车记录"
+        }
+        rv.setTextViewText(R.id.widget_last_event, lastStr)
+
+        apply2x2GuardButton(context, rv, snap.base.allPaused)
+        bind2x2Clicks(context, rv)
         return rv
     }
 }
@@ -267,7 +281,7 @@ abstract class BaseLynkWidgetProvider : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                LynkWidgetUpdater.refreshAll(context.applicationContext)
+                LynkWidgetUpdater.refreshAll(context.applicationContext, forceRefresh = false)
             } finally {
                 pending.finish()
             }
@@ -276,52 +290,81 @@ abstract class BaseLynkWidgetProvider : AppWidgetProvider() {
 }
 
 class LynkWidgetActionReceiver : BroadcastReceiver() {
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun showToast(context: Context, text: String) {
+        mainHandler.post {
+            Toast.makeText(context.applicationContext, text, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun requestTileSync(context: Context) {
+        runCatching {
+            TileService.requestListeningState(
+                context.applicationContext,
+                ComponentName(context.applicationContext, UwbQuickTileService::class.java),
+            )
+        }
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
         if (action !in setOf(WidgetActions.REFRESH, WidgetActions.UNLOCK, WidgetActions.LOCK, WidgetActions.TOGGLE_UWB, WidgetActions.TOGGLE_ALL)) {
             return
         }
 
-        // 严格互斥 + 700ms 防连点：杜绝连续点击导致来回开关鬼畜
         val now = System.currentTimeMillis()
         if (action == WidgetActions.TOGGLE_ALL || action == WidgetActions.TOGGLE_UWB) {
-            if (now - WidgetActionGate.lastToggleMs.get() < 700L) return
+            if (now - WidgetActionGate.lastToggleMs.get() < 500L) return
         }
         if (!WidgetActionGate.busy.compareAndSet(false, true)) return
         if (action == WidgetActions.TOGGLE_ALL || action == WidgetActions.TOGGLE_UWB) {
             WidgetActionGate.lastToggleMs.set(now)
         }
 
+        val appCtx = context.applicationContext
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 when (action) {
                     WidgetActions.UNLOCK -> {
-                        LynkRepository.sendManualControl(unlock = true)
-                        LynkWidgetUpdater.refreshAll(context.applicationContext)
+                        val res = LynkRepository.sendManualControl(unlock = true)
+                        showToast(appCtx, if (res.isSuccess) "已发送解锁指令" else "解锁失败：${res.exceptionOrNull()?.message ?: "请检查守护"}")
+                        WidgetActionGate.busy.set(false)
+                        LynkWidgetUpdater.refreshAll(appCtx, forceRefresh = true)
                     }
                     WidgetActions.LOCK -> {
-                        LynkRepository.sendManualControl(unlock = false)
-                        LynkWidgetUpdater.refreshAll(context.applicationContext)
+                        val res = LynkRepository.sendManualControl(unlock = false)
+                        showToast(appCtx, if (res.isSuccess) "已发送闭锁指令" else "闭锁失败：${res.exceptionOrNull()?.message ?: "请检查守护"}")
+                        WidgetActionGate.busy.set(false)
+                        LynkWidgetUpdater.refreshAll(appCtx, forceRefresh = true)
                     }
                     WidgetActions.TOGGLE_UWB -> {
                         val nowPaused = fastTogglePauseFile(PauseTarget.UWB)
                         if (nowPaused != null) {
-                            LynkWidgetUpdater.applyFastToggleUi(context.applicationContext, PauseTarget.UWB, nowPaused)
                             LynkRepository.signalPauseWake(PauseTarget.UWB, nowPaused)
+                            showToast(appCtx, if (nowPaused) "已暂停伪 UWB" else "已恢复伪 UWB")
                         }
-                        LynkWidgetUpdater.refreshAll(context.applicationContext)
+                        WidgetActionGate.busy.set(false)
+                        LynkWidgetUpdater.refreshAll(appCtx, forceRefresh = true)
                     }
                     WidgetActions.TOGGLE_ALL -> {
                         val nowPaused = fastTogglePauseFile(PauseTarget.ALL)
                         if (nowPaused != null) {
-                            LynkWidgetUpdater.applyFastToggleUi(context.applicationContext, PauseTarget.ALL, nowPaused)
+                            LynkWidgetUpdater.applyFastToggleUi(appCtx, PauseTarget.ALL, nowPaused)
                             LynkRepository.signalPauseWake(PauseTarget.ALL, nowPaused)
+                            requestTileSync(appCtx)
+                            showToast(appCtx, if (nowPaused) "已暂停总守护" else "已恢复总守护")
+                        } else {
+                            showToast(appCtx, "切换失败，请检查 Root 权限")
                         }
-                        LynkWidgetUpdater.refreshAll(context.applicationContext)
+                        WidgetActionGate.busy.set(false)
+                        LynkWidgetUpdater.refreshAll(appCtx, forceRefresh = true)
                     }
                     WidgetActions.REFRESH -> {
-                        LynkWidgetUpdater.refreshAll(context.applicationContext)
+                        LynkWidgetUpdater.refreshAll(appCtx, forceRefresh = true)
+                        requestTileSync(appCtx)
+                        showToast(appCtx, "已刷新状态")
                     }
                 }
             } finally {
@@ -332,7 +375,7 @@ class LynkWidgetActionReceiver : BroadcastReceiver() {
     }
 
     /**
-     * 暂停文件翻转：rm/touch 必须真的成功才回报状态，否则返回 null 交给刷新兜底（P1-25）。
+     * 暂停文件翻转：rm/touch 必须真的成功才回报状态，否则返回 null 交给刷新兜底。
      */
     private suspend fun fastTogglePauseFile(target: PauseTarget): Boolean? {
         val f = target.filePath

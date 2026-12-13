@@ -101,6 +101,18 @@ if [ -n "$uptime_sec" ] && [ "$uptime_sec" -lt 90 ]; then
   sleep 25
 fi
 
+# 开机早期若 probe.sh 因 logd 未就绪把 btm_acl 标为 unsupported，此处静默补探测一次（零常驻开销）
+if [ -r "$MODDIR/lib/probe.sh" ]; then
+  _cur_btm_st=""
+  if [ -r "$PROBE_ENV_FILE" ]; then
+    _cur_btm_st=$(sed -n "s/^BTM_ACL_STATUS='*\([^']*\)'*$/\1/p" "$PROBE_ENV_FILE" 2>/dev/null | head -n 1)
+  fi
+  if [ -z "$_cur_btm_st" ] || [ "$_cur_btm_st" = "unsupported" ]; then
+    ensure_btm_acl_logtag >/dev/null 2>&1 || true
+    sh "$MODDIR/lib/probe.sh" >/dev/null 2>&1 && log "deferred probe refreshed after boot settle"
+  fi
+fi
+
 # 在同一 op.flock 临界区内同步更新 state 与 .manual_state 新代次
 _publish_scene_and_invalidate() {
   _new_scene="$1"

@@ -598,7 +598,7 @@ fun CodeBlock(
     }
 }
 
-/** 滑块行：左标签、右数值、下方滑轨。 */
+/** 滑块行：左标签、右数值、下方滑轨。locked=true 时禁用拖动，点击触发 onLockedTap 弹窗确认防误触。 */
 @Composable
 fun SliderRow(
     label: String,
@@ -608,6 +608,8 @@ fun SliderRow(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     accent: Color = LynkColors.Blue,
+    locked: Boolean = false,
+    onLockedTap: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.padding(vertical = 4.dp)) {
         Row(
@@ -631,15 +633,28 @@ fun SliderRow(
                 fontSize = 12.5.sp,
             )
         }
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onValueChange,
-            valueRange = range,
-            colors = SliderDefaults.colors(
-                thumbColor = LynkColors.TextPrimary,
-                activeTrackColor = accent,
-                inactiveTrackColor = LynkColors.Surface3,
-            ),
-        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Slider(
+                value = value.coerceIn(range.start, range.endInclusive),
+                onValueChange = { if (!locked) onValueChange(it) },
+                enabled = !locked,
+                valueRange = range,
+                colors = SliderDefaults.colors(
+                    thumbColor = LynkColors.TextPrimary,
+                    activeTrackColor = accent,
+                    inactiveTrackColor = LynkColors.Surface3,
+                    disabledThumbColor = LynkColors.TextSecondary,
+                    disabledActiveTrackColor = accent.copy(alpha = 0.45f),
+                    disabledInactiveTrackColor = LynkColors.Surface3.copy(alpha = 0.7f),
+                ),
+            )
+            if (locked && onLockedTap != null) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clickable(onClick = onLockedTap),
+                )
+            }
+        }
     }
 }

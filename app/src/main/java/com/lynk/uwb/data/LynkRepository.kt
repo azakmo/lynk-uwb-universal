@@ -397,8 +397,14 @@ load_probe_env() {
             echo "GATT_CNT=@@GATT_CNT"
 
             echo "MODULE_INSTALLED=0"
+            echo "MODULE_VERSION="
+            echo "MODULE_VERSION_CODE=0"
             if [ -f "@@MODDIR/module.prop" ] && [ ! -f "@@MODDIR/remove" ]; then
               echo "MODULE_INSTALLED=1"
+              _mv=@@(sed -n 's/^version=//p' "@@MODDIR/module.prop" 2>/dev/null | tr -d '\r' | head -n 1)
+              _mvc=@@(sed -n 's/^versionCode=//p' "@@MODDIR/module.prop" 2>/dev/null | tr -d '\r' | head -n 1)
+              echo "MODULE_VERSION=@@_mv"
+              echo "MODULE_VERSION_CODE=@@{_mvc:-0}"
             fi
 
             echo "===RSSI_RECENT==="
@@ -520,7 +526,14 @@ load_probe_env() {
 
         val config = parseConfig(configLines)
         val moduleInstalled = kv["MODULE_INSTALLED"] == "1"
-        val probe = parseProbeInfo(probeLines.joinToString("\n"), moduleInstalled)
+        val moduleVersion = kv["MODULE_VERSION"].orEmpty()
+        val moduleVersionCode = kv["MODULE_VERSION_CODE"]?.toIntOrNull() ?: 0
+        val probe = parseProbeInfo(
+            probeLines.joinToString("\n"),
+            moduleInstalled,
+            moduleVersion,
+            moduleVersionCode
+        )
 
         // 解析最近 RSSI 与采样间隔
         val rssiPoints = rssiLines.mapNotNull { parseEpochRssi(it) }
@@ -617,8 +630,19 @@ load_probe_env() {
         )
     }
 
-    private fun parseProbeInfo(raw: String, moduleInstalled: Boolean): DeviceProbeInfo {
-        if (raw.isBlank()) return DeviceProbeInfo(moduleInstalled = moduleInstalled)
+    private fun parseProbeInfo(
+        raw: String,
+        moduleInstalled: Boolean,
+        moduleVersion: String = "",
+        moduleVersionCode: Int = 0
+    ): DeviceProbeInfo {
+        if (raw.isBlank()) {
+            return DeviceProbeInfo(
+                moduleInstalled = moduleInstalled,
+                moduleVersion = moduleVersion,
+                moduleVersionCode = moduleVersionCode
+            )
+        }
         return runCatching {
             val obj = JSONObject(raw)
             DeviceProbeInfo(
@@ -638,12 +662,20 @@ load_probe_env() {
                 adapterMode = obj.optString("adapter_mode", "aosp").ifBlank { "aosp" },
                 probedAt = obj.opt("probed_at")?.toString().orEmpty(),
                 moduleInstalled = moduleInstalled,
+                moduleVersion = moduleVersion,
+                moduleVersionCode = moduleVersionCode,
                 btmAclStatus = obj.optString("btm_acl_status", "unsupported").ifBlank { "unsupported" },
                 alarmWlMounted = obj.optInt("alarm_wl_mounted", 0) == 1 ||
                     obj.optBoolean("alarm_wl_mounted", false),
                 adapterFallbackReason = obj.optString("adapter_fallback_reason", "")
             )
-        }.getOrElse { DeviceProbeInfo(moduleInstalled = moduleInstalled) }
+        }.getOrElse {
+            DeviceProbeInfo(
+                moduleInstalled = moduleInstalled,
+                moduleVersion = moduleVersion,
+                moduleVersionCode = moduleVersionCode
+            )
+        }
     }
 
     private fun parseProc(raw: String?): Pair<Boolean, String> {

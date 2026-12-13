@@ -203,6 +203,7 @@ _apply_manual_terminal() {
   case "$_amt_st" in
     LOCKED)
       last_lock_ts="$_amt_ts"
+      reset_relock_recovery
       if _manual_source_is_user "$_amt_src"; then
         _set_manual_lock_guard "$_amt_ts" "$_amt_seq" "$_amt_src"
         manual_departure_cnt=0
@@ -212,6 +213,7 @@ _apply_manual_terminal() {
         far_cnt=0
         prev_rssi=""
         prev_rssi_ts=0
+        rssi_filter_reset
         log "MANUAL_LOCK_GUARD armed (source=${_amt_src}, seq=${_amt_seq}); auto unlock blocked until confirmed disconnect/manual unlock/departure"
       else
         leave_armed=0
@@ -225,6 +227,7 @@ _apply_manual_terminal() {
       leave_armed=1
       last_unlock_ts="$_amt_ts"
       last_lock_ts=0
+      reset_relock_recovery
       ;;
   esac
 }
@@ -610,6 +613,170 @@ decision_cfg_seq=0
 snapshot_decision_seq=0
 last_filter_log_ts=0
 last_binding_diag_ts=0
+last_wired_block_log_ts=0
+# 非对称 RSSI 滤波器状态（3点滑动中位值 + 靠车快跟/离车慢降 EMA，纯整数 0-fork）
+rssi_flt_has=0
+rssi_flt_ema_x100=0
+rssi_flt_last_ts=0
+rssi_flt_out=0
+rssi_win_cnt=0
+rssi_win_0=0; rssi_win_ts0=0
+rssi_win_1=0; rssi_win_ts1=0
+rssi_win_2=0; rssi_win_ts2=0
+# 自动回锁单次重开（Relock Recovery）状态
+relock_recovery_used=0
+relock_dipped=0
+post_unlock_min_rssi=""
+
+rssi_filter_reset() {
+  rssi_flt_has=0
+  rssi_flt_ema_x100=0
+  rssi_flt_last_ts=0
+  rssi_flt_out=0
+  rssi_win_cnt=0
+  rssi_win_0=0; rssi_win_ts0=0
+  rssi_win_1=0; rssi_win_ts1=0
+  rssi_win_2=0; rssi_win_ts2=0
+}
+
+rssi_filter_update() {
+  _rf_raw="$1"
+  _rf_now="$2"
+
+  if [ "${RSSI_FILTER_ENABLE:-1}" != "1" ]; then
+    rssi_flt_out="$_rf_raw"
+    return 0
+  fi
+
+  # 间隔超过 3 秒自动重置，避免陈旧值拖累新连接/久停后的首帧秒开
+  if [ "$rssi_flt_has" = "1" ] && [ $((_rf_now - rssi_flt_last_ts)) -gt 3 ]; then
+    rssi_filter_reset
+  fi
+
+  # 维护最近 3 点滑窗（淘汰 >3s 旧样本）
+  if [ "$rssi_win_cnt" -eq 0 ]; then
+    rssi_win_0="$_rf_raw"; rssi_win_ts0="$_rf_now"
+    rssi_win_cnt=1
+  elif [ "$rssi_win_cnt" -eq 1 ]; then
+    if [ $((_rf_now - rssi_win_ts0)) -gt 3 ]; then
+      rssi_win_0="$_rf_raw"; rssi_win_ts0="$_rf_now"
+      rssi_win_cnt=1
+    else
+      rssi_win_1="$_rf_raw"; rssi_win_ts1="$_rf_now"
+      rssi_win_cnt=2
+    fi
+  elif [ "$rssi_win_cnt" -eq 2 ]; then
+    if [ $((_rf_now - rssi_win_ts1)) -gt 3 ]; then
+      rssi_win_0="$_rf_raw"; rssi_win_ts0="$_rf_now"
+      rssi_win_cnt=1
+    elif [ $((_rf_now - rssi_win_ts0)) -gt 3 ]; then
+      rssi_win_0="$rssi_win_1"; rssi_win_ts0="$rssi_win_ts1"
+      rssi_win_1="$_rf_raw"; rssi_win_ts1="$_rf_now"
+      rssi_win_cnt=2
+    else
+      rssi_win_2="$_rf_raw"; rssi_win_ts2="$_rf_now"
+      rssi_win_cnt=3
+    fi
+  else
+    rssi_win_0="$rssi_win_1"; rssi_win_ts0="$rssi_win_ts1"
+    rssi_win_1="$rssi_win_2"; rssi_win_ts1="$rssi_win_ts2"
+    rssi_win_2="$_rf_raw"; rssi_win_ts2="$_rf_now"
+    if [ $((_rf_now - rssi_win_ts0)) -gt 3 ]; then
+      rssi_win_0="$rssi_win_1"; rssi_win_ts0="$rssi_win_ts1"
+      rssi_win_1="$rssi_win_2"; rssi_win_ts1="$rssi_win_ts2"
+      rssi_win_cnt=2
+    fi
+  fi
+
+  # 计算滑窗中位值（定点 *100）
+  if [ "$rssi_win_cnt" -eq 1 ]; then
+    _rf_med_x100=$((rssi_win_0 * 100))
+  elif [ "$rssi_win_cnt" -eq 2 ]; then
+    _rf_med_x100=$(((rssi_win_0 + rssi_win_1) * 50))
+  else
+    _m_a="$rssi_win_0"; _m_b="$rssi_win_1"; _m_c="$rssi_win_2"
+    if [ "$_m_a" -le "$_m_b" ]; then
+      if [ "$_m_b" -le "$_m_c" ]; then _rf_med="$_m_b"
+      elif [ "$_m_a" -le "$_m_c" ]; then _rf_med="$_m_c"
+      else _rf_med="$_m_a"; fi
+    else
+      if [ "$_m_a" -le "$_m_c" ]; then _rf_med="$_m_a"
+      elif [ "$_m_b" -le "$_m_c" ]; then _rf_med="$_m_c"
+      else _rf_med="$_m_b"; fi
+    fi
+    _rf_med_x100=$((_rf_med * 100))
+  fi
+
+  if [ "$rssi_flt_has" = "0" ]; then
+    rssi_flt_ema_x100="$_rf_med_x100"
+    rssi_flt_has=1
+  else
+    _rf_dt=$((_rf_now - rssi_flt_last_ts))
+    [ "$_rf_dt" -lt 0 ] && _rf_dt=0
+    if [ "$_rf_med_x100" -ge "$rssi_flt_ema_x100" ]; then
+      # 靠车上升：tau=350ms 快跟
+      case "$_rf_dt" in
+        0) _rf_alpha=76 ;;
+        1) _rf_alpha=94 ;;
+        *) _rf_alpha=100 ;;
+      esac
+    else
+      # 离车衰减：tau=750ms 慢降抗抖
+      case "$_rf_dt" in
+        0) _rf_alpha=49 ;;
+        1) _rf_alpha=74 ;;
+        2) _rf_alpha=93 ;;
+        *) _rf_alpha=98 ;;
+      esac
+    fi
+    _rf_num=$((rssi_flt_ema_x100 * (100 - _rf_alpha) + _rf_med_x100 * _rf_alpha))
+    if [ "$_rf_num" -ge 0 ]; then
+      rssi_flt_ema_x100=$(((_rf_num + 50) / 100))
+    else
+      rssi_flt_ema_x100=$(((_rf_num - 50) / 100))
+    fi
+  fi
+
+  rssi_flt_last_ts="$_rf_now"
+  if [ "$rssi_flt_ema_x100" -ge 0 ]; then
+    rssi_flt_out=$(((rssi_flt_ema_x100 + 50) / 100))
+  else
+    rssi_flt_out=$(((rssi_flt_ema_x100 - 50) / 100))
+  fi
+}
+
+# 仅在即将触发自动离车闭锁时按需检查有线充电状态（零轮询、零常驻耗电）。
+# 返回 0 表示正在有线充电（USB/AC），返回 1 表示未插线或无线充电。
+is_wired_charging() {
+  if [ -n "${MOCK_WIRED_CHARGING:-}" ]; then
+    [ "$MOCK_WIRED_CHARGING" = "1" ] && return 0
+    return 1
+  fi
+  _iwc_saw_sysfs=0
+  for _iwc_dir in /sys/class/power_supply/*; do
+    [ -r "$_iwc_dir/type" ] && [ -r "$_iwc_dir/online" ] || continue
+    _iwc_saw_sysfs=1
+    _iwc_type=$(cat "$_iwc_dir/type" 2>/dev/null)
+    _iwc_on=$(cat "$_iwc_dir/online" 2>/dev/null)
+    [ "$_iwc_on" = "1" ] || continue
+    case "$_iwc_type" in
+      USB|USB_*|Mains) return 0 ;;
+    esac
+  done
+  if [ "$_iwc_saw_sysfs" = "0" ] && command -v dumpsys >/dev/null 2>&1; then
+    _iwc_bat=$(dumpsys battery 2>/dev/null)
+    case "$_iwc_bat" in
+      *"AC powered: true"*|*"USB powered: true"*) return 0 ;;
+    esac
+  fi
+  return 1
+}
+
+reset_relock_recovery() {
+  relock_recovery_used=0
+  relock_dipped=0
+  post_unlock_min_rssi=""
+}
 
 kill_verified_stream() {
   _kp="$1"
@@ -673,6 +840,8 @@ reset_conn_state() {
   prev_rssi_ts=0
   last_cooldown_log_ts=0
   lock_rebound_guard_until=0
+  rssi_filter_reset
+  reset_relock_recovery
 }
 
 relax_unlock_cooldown_on_disconnect() {
@@ -950,6 +1119,10 @@ handle_rssi_sample() {
   fi
   last_rssi_ts="$now_ts"
 
+  rssi_raw="$rssi_val"
+  rssi_filter_update "$rssi_raw" "$now_ts"
+  rssi_val="$rssi_flt_out"
+
   early_hit=0
   screen_checked=0
   screen_off=0
@@ -1009,19 +1182,44 @@ handle_rssi_sample() {
     posture="cold_near"
   fi
 
+  # 自动回锁单次重开（Relock Recovery）：已解锁状态下持续追踪信号低谷；
+  # 若静默 >=60s 且曾跌破解锁阈值 >=2dBm 后回升 >=8dBm（或单步快升 >=12dBm），单次重上膛解锁。
+  relock_recovery_hit=0
+  if [ "${RELOCK_RECOVERY_ENABLE:-1}" = "1" ] && [ "$approach_armed" = "0" ] && [ "$leave_armed" = "1" ] && [ "$relock_recovery_used" = "0" ] && ! manual_lock_guard_active; then
+    if [ -z "$post_unlock_min_rssi" ] || [ "$rssi_val" -lt "$post_unlock_min_rssi" ]; then
+      post_unlock_min_rssi="$rssi_val"
+    fi
+    if [ "$rssi_val" -le $((unlock_th - 2)) ]; then
+      relock_dipped=1
+    fi
+    if [ "$last_unlock_ts" -gt 0 ] && [ $((now_ts - last_unlock_ts)) -ge 60 ] && [ "$rssi_val" -ge "$unlock_th" ]; then
+      _rr_rise=0
+      [ -n "$post_unlock_min_rssi" ] && _rr_rise=$((rssi_val - post_unlock_min_rssi))
+      _rr_fast=0
+      [ -n "$prev_rssi" ] && _rr_fast=$((rssi_val - prev_rssi))
+      if { [ "$relock_dipped" = "1" ] && [ "$_rr_rise" -ge 8 ]; } || [ "$_rr_fast" -ge 12 ]; then
+        relock_recovery_hit=1
+        relock_recovery_used=1
+        approach_armed=1
+        posture="relock_recovery"
+        log "RELOCK_RECOVERY armed (rssi=${rssi_val}dBm, min=${post_unlock_min_rssi}dBm, rise=${_rr_rise}dBm, quiet=$((now_ts - last_unlock_ts))s)"
+      fi
+    fi
+  fi
+
   # === 1. 近区判定 ===
-  if [ "$early_hit" = "1" ] || [ "$cold_near_hit" = "1" ] || [ "$rssi_val" -ge "$unlock_th" ]; then
+  if [ "$early_hit" = "1" ] || [ "$cold_near_hit" = "1" ] || [ "$relock_recovery_hit" = "1" ] || [ "$rssi_val" -ge "$unlock_th" ]; then
     near_cnt=$((near_cnt + 1))
     far_cnt=0
     manual_departure_cnt=0
 
     need_n="$UNLOCK_CONSECUTIVE"
-    if [ "$screen_off" = "1" ] || [ "$early_hit" = "1" ] || [ "$cold_near_hit" = "1" ]; then
+    if [ "$screen_off" = "1" ] || [ "$early_hit" = "1" ] || [ "$cold_near_hit" = "1" ] || [ "$relock_recovery_hit" = "1" ]; then
       need_n="$UNLOCK_CONSECUTIVE_SCREEN_OFF"
     fi
 
     near_ready=0
-    if [ "$early_hit" = "1" ] || [ "$cold_near_hit" = "1" ] || [ "$rssi_val" -ge "$UNLOCK_RSSI_INSTANT" ] || [ "$near_cnt" -ge "$need_n" ]; then
+    if [ "$early_hit" = "1" ] || [ "$cold_near_hit" = "1" ] || [ "$relock_recovery_hit" = "1" ] || [ "$rssi_val" -ge "$UNLOCK_RSSI_INSTANT" ] || [ "$near_cnt" -ge "$need_n" ]; then
       near_ready=1
       leave_armed=1
     fi
@@ -1056,6 +1254,9 @@ handle_rssi_sample() {
           last_lock_ts=0
           approach_armed=0
           leave_armed=1
+          relock_dipped=0
+          post_unlock_min_rssi=""
+          [ "$relock_recovery_hit" = "1" ] || relock_recovery_used=0
 
           cold_retry=0
           if [ "$UNLOCK_COLD_CONN_RETRY_SEC" -gt 0 ] 2>/dev/null && [ $((now_ts - conn_first_rssi_ts)) -le 4 ]; then
@@ -1063,7 +1264,7 @@ handle_rssi_sample() {
             schedule_cold_retry "$LAST_OP_SEQ" "$UNLOCK_COLD_CONN_RETRY_SEC" 3
           fi
 
-          log "AUTO_UNLOCK sent! (rssi=${rssi_val}dBm, posture=${posture}, owner=${owner_kind}, n=${near_cnt}/${need_n}, seq=${LAST_OP_SEQ}, cmd=${DK_CMD_UNLOCK}, woke=${LAST_HANS_WOKE}, retry=${cold_retry})"
+          log "AUTO_UNLOCK sent! (rssi=${rssi_val}dBm, raw=${rssi_raw}dBm, posture=${posture}, owner=${owner_kind}, n=${near_cnt}/${need_n}, seq=${LAST_OP_SEQ}, cmd=${DK_CMD_UNLOCK}, woke=${LAST_HANS_WOKE}, retry=${cold_retry})"
           emit_uwb_event "unlock" "$rssi_val" "$posture" "$LAST_HANS_WOKE" "$cold_retry"
         elif [ "$_op_rc" -eq 20 ]; then
           log "OBSERVE_UNLOCK (rssi=${rssi_val}dBm, posture=${posture}, owner=${owner_kind}, seq=${decision_seq}); 未发送广播"
@@ -1119,7 +1320,12 @@ handle_rssi_sample() {
         approach_armed=1
 
         if [ "$AUTO_LOCK_ENABLE" = "1" ] && [ "$leave_armed" = "1" ]; then
-          if was_recently_manual_locked "$now_ts"; then
+          if [ "${WIRED_CHARGE_BLOCK_LOCK:-1}" = "1" ] && is_wired_charging; then
+            if [ $((now_ts - last_wired_block_log_ts)) -ge 30 ]; then
+              last_wired_block_log_ts="$now_ts"
+              log "AUTO_LOCK blocked: wired charging active (rssi=${rssi_val}dBm, raw=${rssi_raw}dBm)"
+            fi
+          elif was_recently_manual_locked "$now_ts"; then
             leave_armed=0
             log "AUTO_LOCK skipped: manually locked <45s ago (rssi=${rssi_val}dBm, re-armed unlock)"
           elif [ "$last_lock_ts" -eq 0 ] || [ $((now_ts - last_lock_ts)) -ge "$AUTO_LOCK_COOLDOWN" ]; then
@@ -1140,10 +1346,11 @@ handle_rssi_sample() {
               # 不把 last_unlock_ts 清零：即使单条强信号也不能绕过闭锁反弹保护。
               lock_rebound_guard_until=$((now_ts + LOCK_REBOUND_GUARD_SEC))
               leave_armed=0
-              log "AUTO_LOCK sent! (rssi=${rssi_val}dBm, posture=${lock_posture}, n=${far_cnt}/${need_lock_n}, seq=${LAST_OP_SEQ}, cmd=${DK_CMD_LOCK}, woke=${LAST_HANS_WOKE})"
+              reset_relock_recovery
+              log "AUTO_LOCK sent! (rssi=${rssi_val}dBm, raw=${rssi_raw}dBm, posture=${lock_posture}, n=${far_cnt}/${need_lock_n}, seq=${LAST_OP_SEQ}, cmd=${DK_CMD_LOCK}, woke=${LAST_HANS_WOKE})"
               emit_uwb_event "lock" "$rssi_val" "$lock_posture" "$LAST_HANS_WOKE" "0"
             elif [ "$_op_rc" -eq 20 ]; then
-              log "OBSERVE_LOCK (rssi=${rssi_val}dBm, posture=${lock_posture}, owner=${owner_kind}, seq=${decision_seq}); 未发送广播"
+              log "OBSERVE_LOCK (rssi=${rssi_val}dBm, raw=${rssi_raw}dBm, posture=${lock_posture}, owner=${owner_kind}, seq=${decision_seq}); 未发送广播"
             else
               log "WARN: AUTO_LOCK aborted/failed (rc=${_op_rc}, rssi=${rssi_val}dBm)"
             fi

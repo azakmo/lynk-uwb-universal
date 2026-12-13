@@ -371,5 +371,78 @@ handle_rssi_sample "$(line -70 "$CAR_MAC" 0x40)" -70
 assert_eq "OBSERVE_ONLY_MODE=1 不发广播" "0" "$(cmd_count)"
 assert_eq "OBSERVE_ONLY_MODE=1 记录 OBSERVE_UNLOCK" "1" "$(grep -c 'OBSERVE_UNLOCK' "$BASE_DIR/autokey.log" 2>/dev/null)"
 
+# === V220-1: 非对称中位值 + EMA 滤波抗单点毛刺，且真离车正常闭锁 ===
+setup_env "v220_filter"
+MOCK_WIRED_CHARGING=0
+MOCK_NOW=17000
+handle_rssi_sample "$(line -74 "$CAR_MAC" 0x40)" -74
+assert_eq "V220-1a 首帧靠车直接解锁" "CMD=1" "$(cmd_line)"
+MOCK_NOW=17010
+handle_rssi_sample "$(line -74 "$CAR_MAC" 0x40)" -74
+MOCK_NOW=17011
+handle_rssi_sample "$(line -92 "$CAR_MAC" 0x40)" -92
+MOCK_NOW=17012
+handle_rssi_sample "$(line -75 "$CAR_MAC" 0x40)" -75
+assert_eq "V220-1b 单点 -92dBm 毛刺被滤波吸收 0 误闭锁" "CMD=1" "$(cmd_line)"
+MOCK_NOW=17013
+handle_rssi_sample "$(line -86 "$CAR_MAC" 0x40)" -86
+MOCK_NOW=17014
+handle_rssi_sample "$(line -90 "$CAR_MAC" 0x40)" -90
+MOCK_NOW=17015
+handle_rssi_sample "$(line -93 "$CAR_MAC" 0x40)" -93
+MOCK_NOW=17016
+handle_rssi_sample "$(line -93 "$CAR_MAC" 0x40)" -93
+assert_eq "V220-1c 持续远离后滤波收敛并正常闭锁" "CMD=1 CMD=2" "$(cmd_line)"
+
+# === V220-2: 有线充电拦截自动离车闭锁，拔线后恢复 ===
+setup_env "v220_wired_block"
+MOCK_WIRED_CHARGING=1
+MOCK_NOW=18000
+handle_rssi_sample "$(line -72 "$CAR_MAC" 0x40)" -72
+assert_eq "V220-2a 有线充电不拦靠车解锁" "CMD=1" "$(cmd_line)"
+MOCK_NOW=18010
+handle_rssi_sample "$(line -93 "$CAR_MAC" 0x40)" -93
+MOCK_NOW=18011
+handle_rssi_sample "$(line -94 "$CAR_MAC" 0x40)" -94
+assert_eq "V220-2b 有线充电时拦截自动离车闭锁" "CMD=1" "$(cmd_line)"
+assert_eq "V220-2c 拦截期间保留 leave_armed=1" "1" "$leave_armed"
+assert_eq "V220-2d 记录 wired charging active 日志" "1" "$(grep -c 'wired charging active' "$BASE_DIR/autokey.log" 2>/dev/null)"
+MOCK_WIRED_CHARGING=0
+MOCK_NOW=18020
+handle_rssi_sample "$(line -93 "$CAR_MAC" 0x40)" -93
+MOCK_NOW=18021
+handle_rssi_sample "$(line -94 "$CAR_MAC" 0x40)" -94
+assert_eq "V220-2e 拔线后立即恢复自动离车闭锁" "CMD=1 CMD=2" "$(cmd_line)"
+
+# === V220-3: 自动回锁单次重开（Relock Recovery）+ 单次防抖 ===
+setup_env "v220_relock_recovery"
+MOCK_WIRED_CHARGING=0
+MOCK_NOW=19000
+handle_rssi_sample "$(line -72 "$CAR_MAC" 0x40)" -72
+assert_eq "V220-3a 首次解锁成功" "CMD=1" "$(cmd_line)"
+MOCK_NOW=19030
+handle_rssi_sample "$(line -84 "$CAR_MAC" 0x40)" -84
+MOCK_NOW=19065
+handle_rssi_sample "$(line -74 "$CAR_MAC" 0x40)" -74
+assert_eq "V220-3b 60s 后跌落再回升触发单次 Relock Recovery 重开" "CMD=1 CMD=1" "$(cmd_line)"
+assert_eq "V220-3c 记录 RELOCK_RECOVERY 日志" "1" "$(grep -c 'RELOCK_RECOVERY armed' "$BASE_DIR/autokey.log" 2>/dev/null)"
+MOCK_NOW=19100
+handle_rssi_sample "$(line -84 "$CAR_MAC" 0x40)" -84
+MOCK_NOW=19140
+handle_rssi_sample "$(line -72 "$CAR_MAC" 0x40)" -72
+assert_eq "V220-3d 同次连接不重复触发第二次 Relock Recovery" "CMD=1 CMD=1" "$(cmd_line)"
+
+# === V220-4: 人工闭锁保护下 Relock Recovery 绝不破防 ===
+setup_env "v220_relock_manual_guard"
+MOCK_WIRED_CHARGING=0
+MOCK_NOW=20000
+handle_rssi_sample "$(line -72 "$CAR_MAC" 0x40)" -72
+printf 'LOCKED 20010 9 manual\n' > "$MANUAL_STATE_FILE"
+MOCK_NOW=20030
+handle_rssi_sample "$(line -84 "$CAR_MAC" 0x40)" -84
+MOCK_NOW=20080
+handle_rssi_sample "$(line -70 "$CAR_MAC" 0x40)" -70
+assert_eq "V220-4 人工闭锁后 Relock Recovery 绝不反向解锁" "CMD=1" "$(cmd_line)"
+
 echo "--- Summary: PASS=$PASS FAIL=$FAIL ---"
 [ "$FAIL" -eq 0 ]

@@ -118,8 +118,8 @@ for _req in \
   assert_file "必需文件存在: module/$_req" "$MODDIR/$_req"
 done
 assert_eq "module.prop id" "id=lynk08_uwb" "$(grep -m1 '^id=' "$MODDIR/module.prop" 2>/dev/null)"
-assert_eq "module.prop version" "version=v2.1.4" "$(grep -m1 '^version=' "$MODDIR/module.prop" 2>/dev/null)"
-assert_eq "module.prop versionCode" "versionCode=214" "$(grep -m1 '^versionCode=' "$MODDIR/module.prop" 2>/dev/null)"
+assert_eq "module.prop version" "version=v2.2.0" "$(grep -m1 '^version=' "$MODDIR/module.prop" 2>/dev/null)"
+assert_eq "module.prop versionCode" "versionCode=220" "$(grep -m1 '^versionCode=' "$MODDIR/module.prop" 2>/dev/null)"
 
 # service.sh / uninstall.sh 结构细节
 if grep -q '90_lynk_key_guard.sh' "$MODDIR/service.sh" \
@@ -637,9 +637,9 @@ _BUILD_OUT="$TMP_ROOT/build.out"
 sh "$SCRIPT_DIR/build_module_zip.sh" > "$_BUILD_OUT" 2>&1
 _BUILD_RC=$?
 assert_eq "build_module_zip.sh 退出码" "0" "$_BUILD_RC"
-_ZIP="$ROOT_DIR/dist/lynk08-uwb-universal-module-v2.1.4.zip"
+_ZIP="$ROOT_DIR/dist/lynk08-uwb-universal-module-v2.2.0.zip"
 if [ -s "$_ZIP" ]; then
-  pass "ZIP 已生成: dist/lynk08-uwb-universal-module-v2.1.4.zip"
+  pass "ZIP 已生成: dist/lynk08-uwb-universal-module-v2.2.0.zip"
 else
   fail "ZIP 未生成或为空"
   tail -n 30 "$_BUILD_OUT"

@@ -11,7 +11,9 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd)
 ROOT_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." 2>/dev/null && pwd)
 MODULE_DIR="$ROOT_DIR/module"
 DIST_DIR="$ROOT_DIR/dist"
-ZIP_NAME="lynk08-uwb-universal-module-v2.1.4.zip"
+MOD_VER=$(sed -n 's/^version=//p' "$MODULE_DIR/module.prop" 2>/dev/null | tr -d '\r' | head -n 1)
+[ -n "$MOD_VER" ] || MOD_VER="v2.2.0"
+ZIP_NAME="lynk08-uwb-universal-module-${MOD_VER}.zip"
 ZIP_PATH="$DIST_DIR/$ZIP_NAME"
 
 die() {

@@ -68,7 +68,7 @@ module_version() {
       esac
     done < "$_mv_prop"
   fi
-  printf '%s' "v2.1.2"
+  printf '%s' "v2.2.0"
 }
 
 # ---------- BusyBox / 系统工具自动探测 ----------
@@ -565,6 +565,9 @@ load_common_defaults() {
   STRICT_CAR_BINDING=1
   OBSERVE_ONLY_MODE=0
   TEMP_PAUSE_UNTIL=0
+  RSSI_FILTER_ENABLE=1
+  WIRED_CHARGE_BLOCK_LOCK=1
+  RELOCK_RECOVERY_ENABLE=1
 }
 
 _cfg_valid_num() {
@@ -637,6 +640,9 @@ _cfg_assign() {
     STRICT_CAR_BINDING) STRICT_CAR_BINDING="$2" ;;
     OBSERVE_ONLY_MODE) OBSERVE_ONLY_MODE="$2" ;;
     TEMP_PAUSE_UNTIL) TEMP_PAUSE_UNTIL="$2" ;;
+    RSSI_FILTER_ENABLE) RSSI_FILTER_ENABLE="$2" ;;
+    WIRED_CHARGE_BLOCK_LOCK) WIRED_CHARGE_BLOCK_LOCK="$2" ;;
+    RELOCK_RECOVERY_ENABLE) RELOCK_RECOVERY_ENABLE="$2" ;;
     *) return 2 ;;
   esac
   return 0
@@ -690,7 +696,8 @@ load_config_safe() {
         ;;
       HOME_WIFI_FENCE_ENABLED|AUTO_BT_ON_OUTSIDE|AUTO_BT_OFF_AT_HOME|VOLKEY_ENABLED|\
       REQUIRE_CAR_NEARBY|AUTO_UNLOCK_ENABLE|AUTO_LOCK_ENABLE|UNLOCK_EARLY_SLOPE_ENABLE|\
-      STRICT_CAR_BINDING|OBSERVE_ONLY_MODE)
+      STRICT_CAR_BINDING|OBSERVE_ONLY_MODE|RSSI_FILTER_ENABLE|WIRED_CHARGE_BLOCK_LOCK|\
+      RELOCK_RECOVERY_ENABLE)
         _cfg_valid_bool "$_lcs_val" || { CONFIG_SAFE_WARNINGS=$((CONFIG_SAFE_WARNINGS + 1)); continue; }
         ;;
       *)

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">领克uwb</string>
-    <string name="qs_tile_label">领克伪UWB</string>
-    <string name="widget_4x2_label">领克uwb 宽屏</string>
-    <string name="widget_2x2_label">领克uwb</string>
+    <string name="qs_tile_label">领克总守护</string>
+    <string name="widget_4x2_label">领克 08 · 4×2 液态玻璃</string>
+    <string name="widget_2x2_label">领克 08 · 2×2 液态玻璃</string>
 </resources>

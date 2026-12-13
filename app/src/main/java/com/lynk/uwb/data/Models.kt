@@ -126,6 +126,9 @@ data class DeviceProbeInfo(
     val adapterMode: String = "aosp",        // coloros / aosp
     val probedAt: String = "",
     val moduleInstalled: Boolean = false,
+    /** 当前已刷入 Root 模块的 version（来自 /data/adb/modules/lynk08_uwb/module.prop） */
+    val moduleVersion: String = "",
+    val moduleVersionCode: Int = 0,
     /** active / tag_set_no_samples / unsupported，见 probe.json btm_acl_status */
     val btmAclStatus: String = "unsupported",
     /** Athena 免杀白名单是否已挂载 */
@@ -143,6 +146,18 @@ data class DeviceProbeInfo(
 
     val adapterFallback: Boolean get() =
         adapterMode.equals("aosp_fallback", ignoreCase = true) || adapterFallbackReason.isNotBlank()
+
+    fun matchesAppVersion(appVersionName: String): Boolean {
+        val m = moduleVersion.trim().removePrefix("v").removePrefix("V")
+        val a = appVersionName.trim().removePrefix("v").removePrefix("V")
+        if (m.isEmpty() || a.isEmpty()) return false
+        if (m.equals(a, ignoreCase = true)) return true
+        // 同主次版本（如 2.2.x）视为模块协议兼容，仅客户端小版本修复不误报版本错配
+        val mParts = m.split('.')
+        val aParts = a.split('.')
+        return mParts.size >= 2 && aParts.size >= 2 &&
+            mParts[0] == aParts[0] && mParts[1] == aParts[1]
+    }
 }
 
 data class LynkConfig(

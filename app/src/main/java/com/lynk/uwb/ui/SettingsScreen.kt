@@ -34,7 +34,9 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,6 +109,8 @@ fun SettingsScreen(
     var ssidList by remember(snap.homeSsids) { mutableStateOf(snap.homeSsids) }
     var newSsidInput by remember { mutableStateOf("") }
     var showCalibration by remember { mutableStateOf(false) }
+    var slidersUnlocked by remember { mutableStateOf(false) }
+    var showSliderUnlockDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(snap.config) {
         if (!dirty) draft = snap.config
@@ -327,11 +331,40 @@ fun SettingsScreen(
 
                 DividerLine(Modifier.padding(vertical = 6.dp))
 
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LynkColors.Surface2)
+                        .border(1.dp, LynkColors.Border, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (slidersUnlocked) "滑块已解锁（保存后自动重新锁定）" else "滑块已锁定防误触 · 点击任一滑块解锁",
+                        color = if (slidersUnlocked) LynkColors.Warn else LynkColors.TextMuted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    MiniButton(
+                        text = if (slidersUnlocked) "重新锁定" else "解锁调整",
+                        accent = if (slidersUnlocked) LynkColors.TextSecondary else LynkColors.Blue,
+                        onClick = {
+                            if (slidersUnlocked) slidersUnlocked = false
+                            else showSliderUnlockDialog = true
+                        },
+                    )
+                }
+
                 SliderRow(
                     label = "贴门秒开阈值（亮屏 1 次）",
                     valueText = "${draft.unlockRssiInstant} dBm",
                     value = draft.unlockRssiInstant.toFloat(),
                     range = -85f..-60f,
+                    locked = !slidersUnlocked,
+                    onLockedTap = { showSliderUnlockDialog = true },
                     onValueChange = { commit(draft.copy(unlockRssiInstant = it.roundToInt())) }
                 )
                 SliderRow(
@@ -339,6 +372,8 @@ fun SettingsScreen(
                     valueText = "${draft.unlockRssiHand} dBm",
                     value = draft.unlockRssiHand.toFloat(),
                     range = -88f..-64f,
+                    locked = !slidersUnlocked,
+                    onLockedTap = { showSliderUnlockDialog = true },
                     onValueChange = { commit(draft.copy(unlockRssiHand = it.roundToInt())) }
                 )
                 SliderRow(
@@ -346,6 +381,8 @@ fun SettingsScreen(
                     valueText = "${draft.unlockRssiPocket} dBm",
                     value = draft.unlockRssiPocket.toFloat(),
                     range = -90f..-66f,
+                    locked = !slidersUnlocked,
+                    onLockedTap = { showSliderUnlockDialog = true },
                     onValueChange = { commit(draft.copy(unlockRssiPocket = it.roundToInt())) }
                 )
                 if (draft.unlockEarlySlopeEnable) {
@@ -354,6 +391,8 @@ fun SettingsScreen(
                         valueText = "${draft.unlockEarlyRssi} dBm",
                         value = draft.unlockEarlyRssi.toFloat(),
                         range = -94f..-72f,
+                        locked = !slidersUnlocked,
+                        onLockedTap = { showSliderUnlockDialog = true },
                         onValueChange = { commit(draft.copy(unlockEarlyRssi = it.roundToInt())) }
                     )
                 }
@@ -362,6 +401,8 @@ fun SettingsScreen(
                     valueText = "${draft.lockRssiThreshold} dBm",
                     value = draft.lockRssiThreshold.toFloat(),
                     range = -98f..-76f,
+                    locked = !slidersUnlocked,
+                    onLockedTap = { showSliderUnlockDialog = true },
                     onValueChange = { commit(draft.copy(lockRssiThreshold = it.roundToInt())) }
                 )
                 SliderRow(
@@ -369,6 +410,8 @@ fun SettingsScreen(
                     valueText = "${draft.unlockLockGuardSec} 秒",
                     value = draft.unlockLockGuardSec.toFloat(),
                     range = 0f..15f,
+                    locked = !slidersUnlocked,
+                    onLockedTap = { showSliderUnlockDialog = true },
                     onValueChange = { commit(draft.copy(unlockLockGuardSec = it.roundToInt())) }
                 )
                 SliderRow(
@@ -376,6 +419,8 @@ fun SettingsScreen(
                     valueText = "${draft.volKeyHoldMs} ms",
                     value = draft.volKeyHoldMs.toFloat(),
                     range = 400f..1200f,
+                    locked = !slidersUnlocked,
+                    onLockedTap = { showSliderUnlockDialog = true },
                     onValueChange = { commit(draft.copy(volKeyHoldMs = (it / 50f).roundToInt() * 50)) }
                 )
                 SliderRow(
@@ -383,6 +428,8 @@ fun SettingsScreen(
                     valueText = "${draft.homeSleepDelaySec} 秒",
                     value = draft.homeSleepDelaySec.toFloat(),
                     range = 30f..600f,
+                    locked = !slidersUnlocked,
+                    onLockedTap = { showSliderUnlockDialog = true },
                     onValueChange = { commit(draft.copy(homeSleepDelaySec = (it / 30f).roundToInt() * 30)) }
                 )
                 SliderRow(
@@ -390,6 +437,8 @@ fun SettingsScreen(
                     valueText = "${draft.lockReboundGuardSec} 秒",
                     value = draft.lockReboundGuardSec.toFloat(),
                     range = 0f..30f,
+                    locked = !slidersUnlocked,
+                    onLockedTap = { showSliderUnlockDialog = true },
                     onValueChange = { commit(draft.copy(lockReboundGuardSec = it.roundToInt())) }
                 )
 
@@ -465,6 +514,7 @@ fun SettingsScreen(
                             )
                             draft = normalized.config
                             dirty = false
+                            slidersUnlocked = false
                             onSaveConfig(normalized.config)
                         }
                     )
@@ -677,6 +727,29 @@ fun SettingsScreen(
                     accent = LynkColors.Blue
                 )
                 DividerLine()
+                val modVerText = when {
+                    !probe.moduleInstalled -> "未安装"
+                    probe.moduleVersion.isNotBlank() -> probe.moduleVersion
+                    else -> "已安装（版本号未知）"
+                }
+                val modVerMatched = probe.moduleInstalled && probe.matchesAppVersion(BuildConfig.VERSION_NAME)
+                val modVerDetail = when {
+                    !probe.moduleInstalled -> "请在 KernelSU / APatch / Magisk 中刷入配套模块 ZIP"
+                    probe.moduleVersion.isBlank() -> "未读到 module.prop 版本字段"
+                    modVerMatched -> "与客户端 v${BuildConfig.VERSION_NAME} 配套"
+                    else -> "客户端为 v${BuildConfig.VERSION_NAME}，版本不一致建议同步更新"
+                }
+                val modVerLevel = when {
+                    !probe.moduleInstalled -> HealthLevel.WARN
+                    modVerMatched -> HealthLevel.OK
+                    else -> HealthLevel.WARN
+                }
+                CheckRow(
+                    label = "Root 模块版本",
+                    value = modVerText,
+                    detail = modVerDetail,
+                    level = modVerLevel
+                )
                 CheckRow(
                     label = "ROM 阵营",
                     value = romName,
@@ -790,6 +863,22 @@ fun SettingsScreen(
                 )
                 DividerLine()
                 CheckRow(
+                    label = "Root 模块",
+                    value = if (snap.probe.moduleInstalled) {
+                        snap.probe.moduleVersion.ifBlank { "已安装" }
+                    } else {
+                        "未检测到"
+                    },
+                    detail = if (snap.probe.moduleInstalled && snap.probe.moduleVersion.isNotBlank() && !snap.probe.matchesAppVersion(BuildConfig.VERSION_NAME)) {
+                        "与客户端 v${BuildConfig.VERSION_NAME} 不一致"
+                    } else null,
+                    level = when {
+                        !snap.probe.moduleInstalled -> HealthLevel.WARN
+                        snap.probe.matchesAppVersion(BuildConfig.VERSION_NAME) -> HealthLevel.OK
+                        else -> HealthLevel.WARN
+                    }
+                )
+                CheckRow(
                     label = "作者",
                     value = "mito",
                     level = HealthLevel.OK
@@ -818,9 +907,48 @@ fun SettingsScreen(
                 )
                 draft = normalized.config
                 dirty = false
+                slidersUnlocked = false
                 onSaveConfig(normalized.config)
                 showCalibration = false
             }
+        )
+    }
+
+    if (showSliderUnlockDialog) {
+        AlertDialog(
+            onDismissRequest = { showSliderUnlockDialog = false },
+            containerColor = LynkColors.Surface,
+            titleContentColor = LynkColors.TextPrimary,
+            textContentColor = LynkColors.TextSecondary,
+            title = {
+                Text(
+                    text = "是否调整参数？",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            },
+            text = {
+                Text(
+                    text = "参数滑块默认处于锁定状态以防止浏览页面时误触。确认解锁后即可拖动调整，点击「保存并生效」后会自动重新锁定。",
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        slidersUnlocked = true
+                        showSliderUnlockDialog = false
+                    }
+                ) {
+                    Text("确认调整", color = LynkColors.Blue, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSliderUnlockDialog = false }) {
+                    Text("取消", color = LynkColors.TextSecondary)
+                }
+            },
         )
     }
 }

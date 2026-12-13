@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色模式 · 烟灰液态玻璃（复刻 App 底部导航栏质感） -->
+    <color name="widget_bg_top">#BD292D36</color>
+    <color name="widget_bg_bottom">#A814161C</color>
+    <color name="widget_border_top">#75FFFFFF</color>
+    <color name="widget_border_bottom">#24FFFFFF</color>
+
+    <!-- 高透镜面主按钮（解锁） -->
+    <color name="widget_btn_primary_top">#52FFFFFF</color>
+    <color name="widget_btn_primary_bottom">#29FFFFFF</color>
+    <color name="widget_btn_primary_border">#82FFFFFF</color>
+
+    <!-- 轻透玻璃次按钮（闭锁 / 刷新 / 底部信息条） -->
+    <color name="widget_btn_secondary_top">#21FFFFFF</color>
+    <color name="widget_btn_secondary_bottom">#10FFFFFF</color>
+    <color name="widget_btn_secondary_border">#36FFFFFF</color>
+
+    <!-- 总守护运行中（绿玻璃） -->
+    <color name="widget_btn_guard_on_top">#3D30D158</color>
+    <color name="widget_btn_guard_on_bottom">#2430D158</color>
+    <color name="widget_btn_guard_on_border">#6930D158</color>
+
+    <!-- 总守护已暂停（琥珀玻璃） -->
+    <color name="widget_btn_guard_off_top">#3DFF9F0A</color>
+    <color name="widget_btn_guard_off_bottom">#24FF9F0A</color>
+    <color name="widget_btn_guard_off_border">#69FF9F0A</color>
+
+    <!-- 语义状态胶囊与文字 -->
+    <color name="widget_pill_ok_bg">#2E30D158</color>
+    <color name="widget_pill_ok_border">#5C30D158</color>
+    <color name="widget_pill_warn_bg">#2EFF9F0A</color>
+    <color name="widget_pill_warn_border">#5CFF9F0A</color>
+    <color name="widget_pill_err_bg">#2EFF453A</color>
+    <color name="widget_pill_err_border">#5CFF453A</color>
+
+    <color name="widget_text_primary">#FAFFFFFF</color>
+    <color name="widget_text_secondary">#B8FFFFFF</color>
+    <color name="widget_text_muted">#80FFFFFF</color>
+    <color name="widget_ok">#FF30D158</color>
+    <color name="widget_warn">#FFFF9F0A</color>
+    <color name="widget_err">#FFFF453A</color>
+</resources>

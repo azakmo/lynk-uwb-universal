@@ -120,9 +120,25 @@ _start_guard() {
   return 0
 }
 
+_wait_logd_ready() {
+  _wlr_elapsed=0
+  command -v logcat >/dev/null 2>&1 || return 1
+  while ! logcat -d -t 1 >/dev/null 2>&1; do
+    if [ "$_wlr_elapsed" -ge 15 ]; then
+      log "WARN: logd not ready after ${_wlr_elapsed}s, continue probe anyway"
+      return 1
+    fi
+    sleep 1
+    _wlr_elapsed=$((_wlr_elapsed + 1))
+  done
+  return 0
+}
+
 log "service.sh started (brand=$(getprop ro.product.brand 2>/dev/null), busybox=${BUSYBOX:-none})"
 
 _wait_boot_completed || true
+_wait_logd_ready || true
+ensure_btm_acl_logtag >/dev/null 2>&1 || true
 
 if [ -r "$MODDIR/lib/probe.sh" ]; then
   sh "$MODDIR/lib/probe.sh" >/dev/null 2>&1 || log "WARN: probe.sh returned non-zero"

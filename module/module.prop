@@ -1,6 +1,6 @@
 id=lynk08_uwb
 name=领克08 伪UWB 通用数字钥匙
-version=v2.1.4
-versionCode=214
+version=v2.2.0
+versionCode=220
 author=mito
-description=领克 08 蓝牙数字钥匙通用保活与伪 UWB 模块 v2.1.4。支持 Magisk / KernelSU / APatch，自动探测 ROM、Root 类型、音量键节点与 cgroup 冻结路径；保留 GATT 三态、防竞态补发、Wi-Fi 围栏等核心状态机。
+description=领克 08 蓝牙数字钥匙通用保活与伪 UWB 模块 v2.2.0。支持 Magisk / KernelSU / APatch；新增非对称中位值+EMA 滤波、有线充电防误锁、自动回锁单次重开与开机 logd 探针竞态修复。
