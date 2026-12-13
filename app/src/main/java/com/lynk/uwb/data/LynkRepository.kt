@@ -217,6 +217,121 @@ load_probe_env() {
 
     private fun shell(body: String): String = (SHELL_LIB + "\n" + body).replace("@@", "$")
 
+    /**
+     * 桌面小组件专用极速快照（跳过 dumpsys wifi/package/bluetooth_manager 与 logcat，GT8 实测 ~68ms）。
+     */
+    data class WidgetQuickState(
+        val rootOk: Boolean,
+        val moduleDisabled: Boolean,
+        val allPaused: Boolean,
+        val uwbPaused: Boolean,
+        val guardAlive: Boolean,
+        val uwbAlive: Boolean,
+        val sceneState: String,
+        val observeOnly: Boolean,
+        val tempPauseUntil: Long,
+        val lastEvent: KeyEventRecord?,
+    ) {
+        val nowSec: Long get() = System.currentTimeMillis() / 1000L
+        val tempPaused: Boolean get() = tempPauseUntil > nowSec
+        val tempPauseText: String get() {
+            val rem = (tempPauseUntil - nowSec).coerceAtLeast(0L)
+            return when {
+                rem <= 0L -> ""
+                rem < 60L -> "${rem}秒"
+                rem < 3600L -> "${(rem + 59) / 60}分钟"
+                else -> "${rem / 3600}小时${((rem % 3600) + 59) / 60}分"
+            }
+        }
+        val runtimeMode: RuntimeMode get() = when {
+            !rootOk -> RuntimeMode.NO_ROOT
+            moduleDisabled -> RuntimeMode.MODULE_DISABLED
+            allPaused -> RuntimeMode.ALL_PAUSED
+            tempPaused -> RuntimeMode.TEMP_PAUSED
+            observeOnly -> RuntimeMode.OBSERVE_ONLY
+            sceneState == "HOME_SLEEP" -> RuntimeMode.HOME_SLEEP
+            sceneState == "OUTSIDE_ACTIVE" -> RuntimeMode.OUTSIDE_ACTIVE
+            else -> RuntimeMode.IDLE
+        }
+        val isHealthy: Boolean get() = rootOk && !moduleDisabled && guardAlive && (allPaused || uwbPaused || uwbAlive)
+    }
+
+    suspend fun fetchWidgetQuickState(): WidgetQuickState = withContext(Dispatchers.IO) {
+        val script = """
+            BASE="$BASE_DIR"
+            MODDIR="$MODULE_DIR"
+            echo "ROOT_UID=@@(id -u 2>/dev/null)"
+            MOD_FLAG=0
+            [ -f "@@MODDIR/disable" ] && MOD_FLAG=1
+            [ -f "@@MODDIR/remove" ] && MOD_FLAG=1
+            echo "MODULE_DISABLED=@@MOD_FLAG"
+            [ -f "@@BASE/paused" ] && echo "ALL_PAUSED=1" || echo "ALL_PAUSED=0"
+            [ -f "@@BASE/autokey.paused" ] && echo "UWB_PAUSED=1" || echo "UWB_PAUSED=0"
+            echo "STATE=@@(cat "@@BASE/state" 2>/dev/null | tr -d '\r\n')"
+
+            check_p() {
+              f="@@1"; pat="@@2"
+              if [ -r "@@f" ]; then
+                p=@@(cat "@@f" 2>/dev/null | tr -d '\r\n')
+                if [ -n "@@p" ] && [ -d "/proc/@@p" ] && tr '\0' ' ' < "/proc/@@p/cmdline" 2>/dev/null | grep -q "@@pat"; then
+                  echo "1"; return
+                fi
+              fi
+              /system/bin/ps -ef 2>/dev/null | grep -F "@@pat" | grep -v grep | head -n1 | grep -q . && echo "1" || echo "0"
+            }
+            echo "GUARD_ALIVE=@@(check_p "@@BASE/guard.pid" "90_lynk_key_guard.sh")"
+            echo "UWB_ALIVE=@@(check_p "@@BASE/autokey.pid" "92_lynk_autokey_guard.sh")"
+
+            OBS=0; TPU=0
+            if [ -r "@@BASE/config.conf" ]; then
+              _o=@@(sed -n 's/^OBSERVE_ONLY_MODE=//p' "@@BASE/config.conf" 2>/dev/null | tail -n1 | tr -d '\r\n ')
+              _t=@@(sed -n 's/^TEMP_PAUSE_UNTIL=//p' "@@BASE/config.conf" 2>/dev/null | tail -n1 | tr -d '\r\n ')
+              [ -n "@@_o" ] && OBS="@@_o"
+              [ -n "@@_t" ] && TPU="@@_t"
+            fi
+            echo "OBSERVE_ONLY=@@OBS"
+            echo "TEMP_PAUSE_UNTIL=@@TPU"
+            echo "LAST_EVT=@@(tail -n 1 "@@BASE/events.jsonl" 2>/dev/null | tr -d '\r\n')"
+        """.trimIndent().replace("@@", "$")
+
+        val res = RootShell.run(script, timeoutSec = 4L)
+        if (!res.isSuccess && res.stdout.isBlank()) {
+            return@withContext WidgetQuickState(
+                rootOk = false,
+                moduleDisabled = false,
+                allPaused = false,
+                uwbPaused = false,
+                guardAlive = false,
+                uwbAlive = false,
+                sceneState = "",
+                observeOnly = false,
+                tempPauseUntil = 0L,
+                lastEvent = null,
+            )
+        }
+        val kv = mutableMapOf<String, String>()
+        res.stdout.lineSequence().forEach { line ->
+            val idx = line.indexOf('=')
+            if (idx > 0) kv[line.substring(0, idx)] = line.substring(idx + 1)
+        }
+        val lastEvtRaw = kv["LAST_EVT"].orEmpty()
+        val lastEvt = if (lastEvtRaw.isNotBlank()) {
+            buildMergedEvents(listOf(lastEvtRaw), emptyList(), emptyList()).firstOrNull()
+        } else null
+        WidgetQuickState(
+            rootOk = kv["ROOT_UID"] == "0",
+            moduleDisabled = kv["MODULE_DISABLED"] == "1",
+            allPaused = kv["ALL_PAUSED"] == "1",
+            uwbPaused = kv["UWB_PAUSED"] == "1",
+            guardAlive = kv["GUARD_ALIVE"] == "1",
+            uwbAlive = kv["UWB_ALIVE"] == "1",
+            sceneState = kv["STATE"].orEmpty(),
+            observeOnly = kv["OBSERVE_ONLY"] == "1",
+            tempPauseUntil = kv["TEMP_PAUSE_UNTIL"]?.toLongOrNull() ?: 0L,
+            lastEvent = lastEvt,
+        )
+    }
+
     suspend fun fetchSnapshot(): SystemSnapshot = withContext(Dispatchers.IO) {
         val script = shell("""
             BASE="$BASE_DIR"

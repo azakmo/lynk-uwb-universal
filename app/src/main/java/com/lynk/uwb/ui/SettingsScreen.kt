@@ -1,5 +1,7 @@
 package com.lynk.uwb.ui
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Build
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,11 +46,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,12 +60,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lynk.uwb.BuildConfig
 import com.lynk.uwb.data.EventSource
+import com.lynk.uwb.data.GitHubReleaseInfo
+import com.lynk.uwb.data.GitHubUpdater
 import com.lynk.uwb.data.LogSource
 import com.lynk.uwb.data.LynkConfig
 import com.lynk.uwb.data.NotifyStyle
 import com.lynk.uwb.data.PauseTarget
 import com.lynk.uwb.data.ThemeMode
 import com.lynk.uwb.data.normalizeThresholds
+import kotlinx.coroutines.launch
 import com.lynk.uwb.ui.theme.CardHeader
 import com.lynk.uwb.ui.theme.CheckRow
 import com.lynk.uwb.ui.theme.ChipButton
@@ -893,6 +902,209 @@ fun SettingsScreen(
                     value = "本地离线 · 诊断自动脱敏",
                     level = HealthLevel.MUTED
                 )
+                CheckRow(
+                    label = "更新仓库",
+                    value = "${GitHubUpdater.REPO_OWNER}/${GitHubUpdater.REPO_NAME}",
+                    level = HealthLevel.MUTED
+                )
+                Spacer(Modifier.height(6.dp))
+                val ctx = LocalContext.current
+                val updateScope = rememberCoroutineScope()
+                var showUpdateDialog by remember { mutableStateOf(false) }
+                var checkingUpdate by remember { mutableStateOf(false) }
+                var updateRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
+                var updateError by remember { mutableStateOf<String?>(null) }
+                var downloading by remember { mutableStateOf(false) }
+                var downloadPct by remember { mutableStateOf(0) }
+                var downloadStatus by remember { mutableStateOf<String?>(null) }
+
+                fun triggerCheckUpdate() {
+                    showUpdateDialog = true
+                    checkingUpdate = true
+                    updateError = null
+                    downloadStatus = null
+                    updateScope.launch {
+                        GitHubUpdater.checkLatestRelease()
+                            .onSuccess { info ->
+                                updateRelease = info
+                                checkingUpdate = false
+                            }
+                            .onFailure { err ->
+                                updateRelease = null
+                                updateError = err.message ?: "网络连接失败，请检查网络或代理"
+                                checkingUpdate = false
+                            }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PrimaryButton(
+                        text = if (checkingUpdate) "检查中..." else "检查 GitHub 更新",
+                        modifier = Modifier.weight(1.2f),
+                        enabled = !checkingUpdate,
+                        onClick = { triggerCheckUpdate() },
+                    )
+                    SecondaryButton(
+                        text = "GitHub 仓库",
+                        modifier = Modifier.weight(0.9f),
+                        onClick = {
+                            runCatching {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GitHubUpdater.RELEASES_URL)))
+                            }
+                        },
+                    )
+                }
+
+                if (showUpdateDialog) {
+                    AlertDialog(
+                        onDismissRequest = { if (!downloading) showUpdateDialog = false },
+                        containerColor = LynkColors.Surface,
+                        titleContentColor = LynkColors.TextPrimary,
+                        textContentColor = LynkColors.TextSecondary,
+                        title = {
+                            Text(
+                                text = when {
+                                    checkingUpdate -> "正在检查更新..."
+                                    updateError != null -> "检查更新失败"
+                                    updateRelease == null -> "暂未发现新版本"
+                                    GitHubUpdater.isNewerVersion(updateRelease!!.tagName, BuildConfig.VERSION_NAME) ->
+                                        "发现新版本 ${updateRelease!!.tagName}"
+                                    else -> "当前已是最新版 (${updateRelease!!.tagName})"
+                                },
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        },
+                        text = {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "当前客户端 v${BuildConfig.VERSION_NAME} · 模块 ${snap.probe.moduleVersion.ifBlank { "未知" }}",
+                                    fontSize = 12.sp,
+                                    color = LynkColors.TextMuted,
+                                )
+                                when {
+                                    checkingUpdate -> {
+                                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                        Text("正在连接 GitHub 获取最新版本地址...", fontSize = 13.sp)
+                                    }
+                                    updateError != null -> {
+                                        Text(updateError!!, fontSize = 13.sp, color = LynkColors.Error)
+                                    }
+                                    updateRelease == null -> {
+                                        Text(
+                                            "仓库 ${GitHubUpdater.REPO_OWNER}/${GitHubUpdater.REPO_NAME} 尚未发布正式 Release，可点击下方按钮打开 GitHub 仓库查看。",
+                                            fontSize = 13.sp,
+                                            lineHeight = 19.sp,
+                                        )
+                                    }
+                                    else -> {
+                                        val rel = updateRelease!!
+                                        if (rel.body.isNotBlank()) {
+                                            Text(
+                                                text = rel.body.take(600),
+                                                fontSize = 12.5.sp,
+                                                lineHeight = 18.sp,
+                                                color = LynkColors.TextSecondary,
+                                            )
+                                        }
+                                        if (downloading) {
+                                            LinearProgressIndicator(
+                                                progress = { (downloadPct / 100f).coerceIn(0f, 1f) },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
+                                        downloadStatus?.let { msg ->
+                                            Text(
+                                                text = msg,
+                                                fontSize = 12.sp,
+                                                color = if (msg.contains("失败")) LynkColors.Error else LynkColors.Ok,
+                                                lineHeight = 17.sp,
+                                            )
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                        rel.apkAsset?.let { apk ->
+                                            PrimaryButton(
+                                                text = if (downloading) "下载中 $downloadPct%" else "一键下载并安装 APK (${apk.name})",
+                                                modifier = Modifier.fillMaxWidth(),
+                                                enabled = !downloading,
+                                                onClick = {
+                                                    downloading = true
+                                                    downloadPct = 0
+                                                    downloadStatus = "正在从 GitHub 下载客户端..."
+                                                    updateScope.launch {
+                                                        GitHubUpdater.downloadAssetToDownloads(ctx.cacheDir, apk) { pct ->
+                                                            downloadPct = pct
+                                                        }.onSuccess { savedPath ->
+                                                            downloadStatus = "下载完成，正在通过 Root 覆盖安装..."
+                                                            GitHubUpdater.installApkViaRoot(savedPath)
+                                                                .onSuccess {
+                                                                    downloadStatus = "已安装完成（$savedPath）"
+                                                                }
+                                                                .onFailure { err ->
+                                                                    downloadStatus = "已保存至 $savedPath，静默安装失败：${err.message}"
+                                                                }
+                                                        }.onFailure { err ->
+                                                            downloadStatus = "下载失败：${err.message}"
+                                                        }
+                                                        downloading = false
+                                                    }
+                                                },
+                                            )
+                                        }
+                                        rel.moduleZipAsset?.let { zip ->
+                                            SecondaryButton(
+                                                text = "下载 Root 模块 ZIP (${zip.name})",
+                                                modifier = Modifier.fillMaxWidth(),
+                                                enabled = !downloading,
+                                                onClick = {
+                                                    downloading = true
+                                                    downloadPct = 0
+                                                    downloadStatus = "正在从 GitHub 下载 Root 模块..."
+                                                    updateScope.launch {
+                                                        GitHubUpdater.downloadAssetToDownloads(ctx.cacheDir, zip) { pct ->
+                                                            downloadPct = pct
+                                                        }.onSuccess { savedPath ->
+                                                            downloadStatus = "模块已下载至 $savedPath，请打开 KernelSU/Magisk 刷入并重启"
+                                                        }.onFailure { err ->
+                                                            downloadStatus = "下载失败：${err.message}"
+                                                        }
+                                                        downloading = false
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    val url = updateRelease?.htmlUrl ?: GitHubUpdater.RELEASES_URL
+                                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                }
+                            ) {
+                                Text("打开网页", color = LynkColors.Blue, fontWeight = FontWeight.SemiBold)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                enabled = !downloading,
+                                onClick = { showUpdateDialog = false }
+                            ) {
+                                Text("关闭", color = LynkColors.TextSecondary)
+                            }
+                        },
+                    )
+                }
             }
         }
     }
